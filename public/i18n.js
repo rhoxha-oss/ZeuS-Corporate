@@ -752,6 +752,20 @@ Preview with sample cars, people and prices. Changes disappear when you close or
 {0} person|{0} person|{0} persona
 {0} people|{0} persona|{0} persone
 technician|teknik|tecnico
+Refunded|Rimbursuar|Rimborsato
+Given back|Kthyer|Restituito
+Give money back|Kthe paratë|Restituisci i soldi
+Give money back,|Kthe paratë,|Restituisci i soldi,
+The customer paid cash. Give cash back from the till.|Klienti pagoi cash. Kthejeni cash nga arka.|Il cliente ha pagato cash. Restituisci il cash dalla cassa.
+The customer paid by card. Also make the refund on the card terminal.|Klienti pagoi me kartë. Bëjeni rimbursimin edhe në terminalin POS.|Il cliente ha pagato con carta. Fai il rimborso anche sul terminale POS.
+Amount to give back|Shuma për t'u kthyer|Importo da restituire
+Reason|Arsyeja|Motivo
+Save refund|Ruaj rimbursimin|Salva il rimborso
+{0} given back for {1}|{0} u kthyen për {1}|{0} restituiti per {1}
+Write the reason.|Shkruani arsyen.|Scrivi il motivo.
+A refund was just given. Close this and look again.|Sapo u bë një rimbursim. Mbylleni dhe shikoni përsëri.|È appena stato fatto un rimborso. Chiudi e guarda di nuovo.
+That is more than the customer paid.|Kjo është më shumë se sa pagoi klienti.|È più di quanto ha pagato il cliente.
+{0} cash given back|{0} cash të kthyera|{0} cash restituiti
 Check the deposit.|Kontrolloni kaparin.|Controlla l'acconto.
 `;
 const LANGS = { en: ['English', 'en-GB'], sq: ['Shqip', 'it-IT'], it: ['Italiano', 'it-IT'] };

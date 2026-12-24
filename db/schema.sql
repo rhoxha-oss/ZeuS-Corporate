@@ -370,7 +370,14 @@ create table if not exists cash_counts (
 );
 alter table payments add column if not exists shop_sale_id int references shop_sales;
 
+-- ---------- parking refunds ----------
+-- A stay is charged once, but can have refunds: negative payments, with the reason in note.
+alter table payments add column if not exists note text not null default '';
+alter table payments drop constraint if exists payments_stay_id_key;
+create unique index if not exists stay_charged_once on payments (stay_id) where amount_cents >= 0;
+create index if not exists payments_by_stay on payments (stay_id);
+
 -- Only these can be negative, for refunds. Keep this last: it covers every column above.
 alter table payments drop constraint if exists payments_amount_cents_check;
 alter table payments add constraint payments_amount_cents_check
-  check (amount_cents >= 0 or sale_id is not null or wash_id is not null or charge_id is not null or shop_sale_id is not null);
+  check (amount_cents >= 0 or sale_id is not null or wash_id is not null or charge_id is not null or shop_sale_id is not null or stay_id is not null);

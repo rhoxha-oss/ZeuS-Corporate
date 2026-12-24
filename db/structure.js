@@ -12,7 +12,7 @@ const units = [
   ['maintenance', 'Maintenance', false, null],
 ];
 
-const P = { view: 'parking.view', gate: 'parking.gate', pay: 'parking.pay', setup: 'parking.setup', money: 'money.view', staff: 'staff.manage' };
+const P = { view: 'parking.view', gate: 'parking.gate', pay: 'parking.pay', refund: 'parking.refund', setup: 'parking.setup', money: 'money.view', staff: 'staff.manage' };
 const C = { view: 'showroom.view', sell: 'showroom.sell', papers: 'showroom.papers', cost: 'showroom.cost', manage: 'showroom.manage' };
 const O = { view: 'offices.view', pay: 'offices.pay', manage: 'offices.manage' };
 const W = { view: 'wash.view', work: 'wash.work', pay: 'wash.pay', manage: 'wash.manage' };

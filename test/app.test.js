@@ -74,6 +74,21 @@ test('parking: arrive, pay, leave', async () => {
   const m = (await mgr('GET', '/api/money')).body;
   assert.equal(m.week.length, 7); assert.equal(m.week[6].cash, 1000); assert.deepEqual(m.people, [{ name: 'Cashier', cash: 1000, card: 0, bank: 0 }]);
 });
+test('parking refund: managers only, never more than was paid, never twice by accident', async () => {
+  const shift = client(); await join(mgr, shift, 'Shift', '+10000000077', 'parking_supervisor');
+  const find = async who => (await who('GET', '/api/stays?status=left&q=AA123BB')).body[0];
+  const s = await find(mgr), url = `/api/stays/${s.id}/refund`, r = (who, cents, refunded, note = 'Charged by mistake') => who('POST', url, { cents, refunded, note }).then(x => x.status);
+  assert.equal(s.payments.length, 1); assert.equal(s.payments[0].cents, 1000);
+  assert.equal((await find(gate)).payments, undefined, 'gate staff do not see amounts');
+  for (const who of [shift, cashier, gate]) assert.equal(await r(who, 100, 0), 403);
+  assert.equal(await r(mgr, 100, 0, ' '), 400); assert.equal(await r(mgr, -100, 0), 400); assert.equal(await r(mgr, 1001, 0), 409);
+  assert.deepEqual((await Promise.all([1, 2].map(() => r(mgr, 400, 0)))).sort(), [200, 409], 'double tap');
+  assert.equal(await r(mgr, 601, 400), 409); assert.equal(await r(ceo, 600, 400), 200); assert.equal(await r(mgr, 1, 1000), 409);
+  assert.deepEqual((await find(cashier)).payments.map(x => x.cents), [1000, -400, -600]);
+  assert.equal((await mgr('GET', '/api/parking')).body.income_today, 0);
+  await setup(); // updating the live app keeps refunds
+  await assert.rejects(pool.query(`insert into payments(unit_id,stay_id,amount_cents,method,taken_by) select unit_id,stay_id,1000,'cash',taken_by from payments where stay_id=$1 limit 1`, [s.id]), /stay_charged_once/);
+});
 test('parking: never overbooked, even at the same moment', async () => {
   assert.equal((await gate('PUT', '/api/parking', { capacity: 2, rates: [{ min_days: 1, day_cents: 1 }] })).status, 403);
   assert.equal((await mgr('PUT', '/api/parking', { capacity: 2, rates: [{ min_days: 2, day_cents: 1 }] })).status, 400);

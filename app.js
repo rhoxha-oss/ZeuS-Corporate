@@ -125,7 +125,10 @@ app.get('/api/stays', need('parking.view'), async (req, res) => {
   const p = await carPark(req);
   const status = ['booked', 'parked', 'left', 'cancelled'].includes(req.query.status) ? req.query.status : 'parked';
   const q = text(req.query.q, 40), plate = cleanPlate(q);
-  const { rows } = await pool.query(`select ${STAY} from parking_stays where unit_id=$1 and status=$2
+  // What was paid is only for people who handle parking money.
+  const paid = status === 'left' && ['parking.pay', 'parking.refund'].some(x => req.me.perms.includes(x)) ? `,
+    (select json_agg(json_build_object('cents',y.amount_cents,'method',y.method,'note',y.note,'at',y.taken_at,'by',w.name) order by y.id) from payments y join staff w on w.id=y.taken_by where y.stay_id=parking_stays.id) as payments` : '';
+  const { rows } = await pool.query(`select ${STAY}${paid} from parking_stays where unit_id=$1 and status=$2
     and ($3='' or ($4<>'' and strpos(plate,$4)>0) or strpos(lower(customer_name),lower($3))>0)
     order by case when status='booked' then planned_from when status='parked' then planned_to end,
       coalesce(left_at,created_at) desc limit 200`, [p.id, status, q, plate]);
@@ -209,6 +212,23 @@ app.post('/api/stays/:id/leave', need('parking.pay'), async (req, res) => {
     await log(c, req.me.id, 'stay.leave', { stay: s.id, plate: s.plate, cents: due.cents, method });
     return due;
   }));
+});
+
+// Managers only. "refunded" is what the phone showed as already given back, so a double tap cannot refund twice.
+app.post('/api/stays/:id/refund', need('parking.refund'), async (req, res) => {
+  const { cents, refunded } = req.body || {}, note = text(req.body?.note, 200);
+  if (!Number.isInteger(cents) || cents < 1) throw new Fail(400, 'Check the amount.');
+  if (!note) throw new Fail(400, 'Write the reason.');
+  await tx(async c => {
+    const [p, s] = await lockStay(c, req, 'left');
+    const { rows } = await c.query('select amount_cents,method from payments where stay_id=$1 order by id', [s.id]);
+    const paid = rows.find(x => x.amount_cents >= 0), back = rows.reduce((n, x) => n - Math.min(0, x.amount_cents), 0);
+    if (back !== refunded) throw new Fail(409, 'A refund was just given. Close this and look again.');
+    if (!paid || cents > paid.amount_cents - back) throw new Fail(409, 'That is more than the customer paid.');
+    await c.query('insert into payments(unit_id,stay_id,amount_cents,method,taken_by,note) values($1,$2,$3,$4,$5,$6)', [p.id, s.id, -cents, paid.method, req.me.id, note]);
+    await log(c, req.me.id, 'stay.refund', { stay: s.id, plate: s.plate, cents, method: paid.method, note });
+  });
+  res.json({ ok: true });
 });
 
 app.put('/api/parking', need('parking.setup'), async (req, res) => {

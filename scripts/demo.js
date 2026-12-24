@@ -11,7 +11,8 @@ let db = {
   capacity: 120, rates: [{ min_days: 1, day_cents: 1000 }, { min_days: 4, day_cents: 800 }, { min_days: 8, day_cents: 600 }],
   stays: [...spaces.map((s, i) => { const a = -rnd() * 6 - .1, to = i < 2 ? -.08 * (i + 1) : i < 5 ? .015 * i : 1 + rnd() * 7;
       return stay({ status: 'parked', space: s, arrived_at: at(a), planned_from: at(a), planned_to: at(to) }); }),
-    ...[-.01, .02, .04, 1.2, 1.6, 2.1, 3.3].map(d => stay({ status: 'booked', planned_from: at(d), planned_to: at(d + 4) }))],
+    ...[-.01, .02, .04, 1.2, 1.6, 2.1, 3.3].map(d => stay({ status: 'booked', planned_from: at(d), planned_to: at(d + 4) })),
+    ...[[-.02, 3, 'cash'], [-.05, 4, 'card'], [-.09, 2, 'cash']].map(([d, n, method]) => stay({ status: 'left', arrived_at: at(d - n + .1), planned_from: at(d - n + .1), planned_to: at(d), left_at: at(d), payments: [{ cents: n > 3 ? 3200 : n * 1000, method, note: '', at: at(d), by: 'Arta (sample)' }] }))],
   pays: [], staff: [],
 };
 const pays = [[320, 180], [410, 260], [290, 340], [380, 220], [520, 410], [460, 390], [140, 90]];
@@ -58,7 +59,7 @@ async function api(method, url, b = {}) {
     db.capacity = b.capacity; db.rates = b.rates.sort((x, y) => x.min_days - y.min_days); return {}; }
   if (p === '/stays' && method === 'GET') { has('parking.view'); const s = q.get('q').toLowerCase(), pl = Rules.cleanPlate(s), st = q.get('status');
     const key = x => st === 'parked' ? x.planned_to : st === 'booked' ? x.planned_from : x.left_at || '';
-    return db.stays.filter(x => x.status === st && (!s || pl && x.plate.includes(pl) || x.customer_name.toLowerCase().includes(s))).sort((a, z) => (key(a) < key(z) ? -1 : 1) * (st === 'left' ? -1 : 1)); }
+    return db.stays.filter(x => x.status === st && (!s || pl && x.plate.includes(pl) || x.customer_name.toLowerCase().includes(s))).sort((a, z) => (key(a) < key(z) ? -1 : 1) * (st === 'left' ? -1 : 1)).map(x => role(who).perms.some(y => /^parking\.(pay|refund)$/.test(y)) ? x : { ...x, payments: undefined }); }
   if (p === '/stays') { has('parking.gate'); const pl = Rules.cleanPlate(b.plate), from = b.arrive_now ? now : new Date(b.from), to = new Date(b.to);
     if (pl.length < 3) fail('Enter the plate number.'); if (to <= from) fail('Leaving must be after arriving.'); if (to < now) fail('The leaving time is in the past.');
     if (b.arrive_now && parked().some(s => s.plate === pl)) fail(`${pl} is already parked here.`);
@@ -68,8 +69,11 @@ async function api(method, url, b = {}) {
   if (m?.[1] === 'stays') { const s = db.stays.find(x => x.id == m[2]);
     if (m[3] === 'arrive') { has('parking.gate'); s.space = free(); s.status = 'parked'; s.arrived_at = now.toISOString(); return s; }
     if (m[3] === 'cancel') { has('parking.gate'); s.status = 'cancelled'; return {}; }
+    if (m[3] === 'refund') { has('parking.refund'); const paid = s.payments[0], back = -s.payments.slice(1).reduce((n, x) => n + x.cents, 0);
+      if (!b.note.trim()) fail('Write the reason.'); if (b.cents > paid.cents - back) fail('That is more than the customer paid.');
+      s.payments.push({ cents: -b.cents, method: paid.method, note: b.note, at: now.toISOString(), by: ME[who] }); db.pays.push({ day: now.toDateString(), by: ME[who], cash: 0, card: 0, bank: 0, [paid.method]: -b.cents, unit: 'parking' }); return {}; }
     has('parking.pay'); const c = Rules.price(db.rates, s.arrived_at, now).cents; if (c !== b.expected) fail('The price has changed. Check the new amount.');
-    s.status = 'left'; s.left_at = now.toISOString(); db.pays.push({ day: now.toDateString(), by: ME[who], cash: b.method === 'cash' ? c : 0, card: b.method === 'card' ? c : 0, bank: 0, unit: 'parking' }); return {}; }
+    s.status = 'left'; s.left_at = now.toISOString(); s.payments = [{ cents: c, method: b.method, note: '', at: s.left_at, by: ME[who] }]; db.pays.push({ day: now.toDateString(), by: ME[who], cash: b.method === 'cash' ? c : 0, card: b.method === 'card' ? c : 0, bank: 0, unit: 'parking' }); return {}; }
   if (p === '/money') { has('money.view'); const add = l => l.reduce((a, x) => ({ cash: a.cash + x.cash, card: a.card + x.card, bank: a.bank + x.bank }), { cash: 0, card: 0, bank: 0 }), mine = db.pays.filter(x => !myKind() || x.unit === myKind());
     const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { day: [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'), ...add(mine.filter(x => x.day === d.toDateString())) }; });
     const t = mine.filter(x => today(x.day)); return { currency: 'EUR', week, units: U.filter(u => u[2] && (!myKind() || u[0] === myKind())).map(([k, name]) => ({ name, ...add(mine.filter(x => x.unit === k)) })), people: [...new Set(t.map(x => x.by))].map(name => ({ name, ...add(t.filter(x => x.by === name)) })) }; }

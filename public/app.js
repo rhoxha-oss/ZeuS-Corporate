@@ -136,7 +136,7 @@ async function cars() {
       try {
         const list = await api('GET', `/stays?status=${carTab}&q=${encodeURIComponent(carQ)}`);
         if (mine !== n || !$('#list')) return;
-        const right = { parked: leaves, booked: arrives, left: s => `Left<br>${esc(when(s.left_at))}`, cancelled: () => 'Cancelled' }[carTab];
+        const right = { parked: leaves, booked: arrives, left: s => `${s.payments?.some(x => x.cents < 0) ? 'Refunded' : 'Left'}<br>${esc(when(s.left_at))}`, cancelled: () => 'Cancelled' }[carTab];
         $('#list').innerHTML = list.map(s => stayRow(s, right(s))).join('') || `<p class="empty">No ${carTab} cars${carQ ? ' match your search' : ''}.</p>`;
         bindStays();
       } catch (e) { if (mine === n && $('#list')) $('#list').innerHTML = `<p class="empty">${esc(e.message)}</p>`; }
@@ -170,15 +170,18 @@ function addCar(now) {
     await done(now ? `${s.plate} goes to space ${s.space}` : `${s.plate} is booked`);
   });
 }
+const HOW = { cash: 'Cash', card: 'Card' };
 function openStay(s) {
+  const paid = s.payments?.find(x => x.cents >= 0), backs = s.payments?.filter(x => x.cents < 0) || [], back = -backs.reduce((n, x) => n + x.cents, 0);
   const q = s.status === 'parked' && Rules.price(rates, s.arrived_at, new Date());
   const facts = [['Name', s.customer_name], ['Phone', s.customer_phone], ['Space', s.status === 'parked' && s.space], ['Arrived', s.arrived_at && when(s.arrived_at)],
-    [s.status === 'booked' && 'Arrives', when(s.planned_from)], [s.status !== 'left' && 'Leaves', when(s.planned_to)], ['Left', s.left_at && when(s.left_at)]].filter(x => x[0] && x[1]);
+    [s.status === 'booked' && 'Arrives', when(s.planned_from)], [s.status !== 'left' && 'Leaves', when(s.planned_to)], ['Left', s.left_at && when(s.left_at)], ['Paid', paid && `${money(paid.cents)}, ${HOW[paid.method]}`]].filter(x => x[0] && x[1]);
   openSheet(`<h2 id="sheet-title"><span class="plate">${esc(s.plate)}</span></h2><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     ${q ? `<p style="margin-top:18px">To pay now, ${q.days} ${q.days === 1 ? 'day' : 'days'}</p><p class="big">${money(q.cents)}</p>` : ''}<p class="err" role="alert"></p>
     ${q && can('parking.pay') ? '<div class="acts pair"><button class="go" data-pay="cash">Check-out, paid cash</button><button class="go" data-pay="card">Check-out, paid card</button></div>' : ''}
     ${q && !can('parking.pay') ? '<p class="dim">Send the driver to the cashier to pay.</p>' : ''}
-    <div class="acts">${s.status === 'booked' && can('parking.gate') ? '<button class="go" id="arrive">Check-in now</button><button class="no" id="cancel">Cancel this booking</button>' : ''}<button class="close">Close</button></div>`);
+    ${backs.map(x => `<div class="row"><span><b>${esc(x.note)}</b><small>${esc(when(x.at))}, ${esc(x.by)}</small></span><em>${money(-x.cents)}<small>Given back</small></em></div>`).join('')}
+    <div class="acts">${paid && paid.cents > back && can('parking.refund') ? '<button id="refund">Give money back</button>' : ''}${s.status === 'booked' && can('parking.gate') ? '<button class="go" id="arrive">Check-in now</button><button class="no" id="cancel">Cancel this booking</button>' : ''}<button class="close">Close</button></div>`);
   sheet.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => run(sheet, async () => {
     try { await api('POST', `/stays/${s.id}/leave`, { method: b.dataset.pay, expected: q.cents }); }
     catch (e) {
@@ -187,11 +190,23 @@ function openStay(s) {
     }
     await done(`${s.plate} paid ${money(q.cents)} by ${b.dataset.pay}`);
   }));
+  if ($('#refund')) $('#refund').onclick = () => refundStay(s, paid, back);
   if ($('#arrive')) {
     $('#arrive').onclick = () => run(sheet, async () => { const r = await api('POST', `/stays/${s.id}/arrive`); await done(`${r.plate} goes to space ${r.space}`); });
     $('#cancel').onclick = e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to cancel it'; return; }
       run(sheet, async () => { await api('POST', `/stays/${s.id}/cancel`); await done(`${s.plate} booking cancelled`); }); };
   }
+}
+
+function refundStay(s, paid, back) {
+  const left = paid.cents - back, max = (left / 100).toFixed(2);
+  openSheet(`<form id="rform"><h2 id="sheet-title">Give money back, <span class="plate">${esc(s.plate)}</span></h2>
+    <p>${paid.method === 'cash' ? 'The customer paid cash. Give cash back from the till.' : 'The customer paid by card. Also make the refund on the card terminal.'}</p>
+    <label>Amount to give back<input id="ramount" name="amount" type="number" inputmode="decimal" min="0.01" max="${max}" step="0.01" value="${max}" required></label>
+    <label>Reason<input id="rnote" name="note" maxlength="200" autocomplete="off" required></label><p class="err" role="alert"></p>
+    <div class="acts pair" style="margin:0"><button class="go">Save refund</button><button type="button" class="close">Close</button></div></form>`);
+  onSubmit($('#rform'), async f => { const cents = Math.round(Number(f.amount) * 100);
+    await api('POST', `/stays/${s.id}/refund`, { cents, refunded: back, note: f.note }); await done(`${money(cents)} given back for ${s.plate}`); });
 }
 
 // ---------- money ----------
@@ -204,7 +219,7 @@ async function moneyView() {
   return () => frame(`<h1>${money(total)} in 7 days</h1><p style="margin-top:8px;font-weight:600">Payments received, less refunds</p>`, `${m.units.length > 1 ? `<section><h2>Each business, 7 days</h2>${m.units.map(u => `<div class="row"><span><b>${esc(u.name)}</b><small>${split(u)}</small></span><em>${money(sum(u))}</em></div>`).join('')}</section>` : ''}
     <section><h2>Each day</h2>${m.week.map(d => `<div class="day"><span>${esc(label(d.day))}</span><div>${kinds.map(([k]) => `<i style="width:${Math.max(0, d[k]) / max * 100}%"></i>`).join('')}</div><b>${money(sum(d))}</b></div>`).join('')}
     <div class="key">${kinds.map(([k, n]) => `<span class="swatch ${k}">${n}</span>`).join('')}</div></section>
-    <section><h2>Taken today, by person</h2>${m.people.map(x => `<div class="row"><span><b>${esc(x.name)}</b><small>Card ${money(x.card)}, bank ${money(x.bank)}</small></span><em>${money(x.cash)} cash to hand in</em></div>`).join('') || '<p class="empty">No payments yet today.</p>'}</section>`);
+    <section><h2>Taken today, by person</h2>${m.people.map(x => `<div class="row"><span><b>${esc(x.name)}</b><small>Card ${money(x.card)}, bank ${money(x.bank)}</small></span><em>${x.cash < 0 ? `${money(-x.cash)} cash given back` : `${money(x.cash)} cash to hand in`}</em></div>`).join('') || '<p class="empty">No payments yet today.</p>'}</section>`);
 }
 
 // ---------- staff ----------

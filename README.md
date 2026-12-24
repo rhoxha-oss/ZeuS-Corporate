@@ -1,6 +1,6 @@
 # ZeuS-Corporate
 
-One phone-friendly app and one PostgreSQL database for all businesses. Working now at the airport location: staff, roles, login, parking and the car showroom.
+One phone-friendly app and one PostgreSQL database for all businesses. Working now at the airport location: staff, roles, login, parking, the car showroom, rental offices with invoices, and the car wash.
 
 ## Run it
 
@@ -30,7 +30,8 @@ TEST_DATABASE_URL=postgres://localhost/business_app_test npm test
 ## Where things are
 
 - `db/schema.sql`: tables. `db/structure.js`: businesses, staff roles, starting prices
-- `app.js`: server, permission checks, parking, money and staff. `showroom.js`: car showroom
+- `app.js`: server, permission checks, parking, money and staff. `showroom.js`, `offices.js`, `wash.js`: one file per business
+- `invoicing.js`: makes rent invoices on the 1st (due on the 5th) and each company's wash invoice when the month is over. `server.js` runs it every hour
 - `public/`: phone screens. `public/rules.js`: price rules used by both sides
 
 ## Known limits
@@ -38,4 +39,5 @@ TEST_DATABASE_URL=postgres://localhost/business_app_test npm test
 - One car park and one showroom. A second one needs a location picker.
 - No car photos, trade-ins or instalment plans yet.
 - Payments are recorded, not processed. No official (fiscal) invoices yet.
-- Starting capacity (120) and prices are placeholders; change them under More.
+- Starting parking capacity (120), parking prices and wash prices are placeholders; change them in the app.
+- VAT starts at 0%. Invoices are ordinary invoices, not registered with a tax authority.

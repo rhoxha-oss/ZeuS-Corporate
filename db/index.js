@@ -38,7 +38,7 @@ async function setup() {
     const loc = (await c.query('select id from locations where name=$1', [L.name])).rows[0].id;
     for (const [kind, name, live, cap] of S.units)
       await c.query(`insert into units(location_id,kind,name,live,capacity) values($1,$2,$3,$4,$5)
-        on conflict (location_id,name) do update set live=excluded.live`, [loc, kind, name, live, cap]);
+        on conflict (location_id,name) do update set live=excluded.live, capacity=coalesce(units.capacity,excluded.capacity)`, [loc, kind, name, live, cap]);
     for (const r of S.roles)
       await c.query(`insert into roles(key,name,rank,unit_kind,reports_to,perms) values($1,$2,$3,$4,$5,$6)
         on conflict (key) do update set name=excluded.name, rank=excluded.rank, unit_kind=excluded.unit_kind,
@@ -46,6 +46,9 @@ async function setup() {
     const park = (await c.query(`select id from units where location_id=$1 and kind='parking'`, [loc])).rows[0].id;
     if (!(await c.query('select 1 from parking_rates where unit_id=$1', [park])).rowCount)
       for (const [d, p] of S.rates) await c.query('insert into parking_rates values($1,$2,$3)', [park, d, p]);
+    const wash = (await c.query(`select id from units where location_id=$1 and kind='wash'`, [loc])).rows[0].id;
+    if (!(await c.query('select 1 from wash_types where unit_id=$1', [wash])).rowCount)
+      for (const w of S.washTypes) await c.query('insert into wash_types(unit_id,name,price_cents,fleet_cents) values($1,$2,$3,$4)', [wash, ...w]);
   });
 }
 module.exports = { pool, tx, setup, hashPassword, checkPassword };

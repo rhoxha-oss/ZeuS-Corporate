@@ -162,6 +162,92 @@ create unique index if not exists one_sale_per_car on car_sales (car_id) where s
 alter table payments add column if not exists sale_id int references car_sales;
 alter table payments drop constraint if exists payments_method_check;
 alter table payments add constraint payments_method_check check (method in ('cash','card','bank'));
-alter table payments drop constraint if exists payments_amount_cents_check;
-alter table payments add constraint payments_amount_cents_check check (amount_cents >= 0 or sale_id is not null);
 create index if not exists payments_by_sale on payments (sale_id);
+
+-- ---------- rental offices, invoices and car wash ----------
+alter table units add column if not exists vat_percent int not null default 0 check (vat_percent between 0 and 50);
+alter table locations add column if not exists invoice_from text not null default '';   -- legal name, address and tax number
+
+create table if not exists tenants (
+  id serial primary key,
+  unit_id int not null references units,
+  name text not null,
+  contact text not null default '',
+  phone text not null default ''
+);
+create unique index if not exists tenant_name_once on tenants (unit_id, lower(name));
+
+create table if not exists leases (
+  id serial primary key,
+  tenant_id int not null references tenants,
+  office int not null check (office > 0),
+  rent_cents int not null check (rent_cents > 0),
+  first_month date not null,                 -- first month that is charged, always the 1st
+  ends_on date                               -- null = no end agreed
+);
+
+create table if not exists invoice_counters (
+  location_id int not null references locations,
+  year int not null,
+  n int not null,
+  primary key (location_id, year)
+);
+create table if not exists invoices (
+  id serial primary key,
+  number text not null,
+  unit_id int not null references units,     -- the business that earns the money
+  tenant_id int not null references tenants,
+  kind text not null check (kind in ('rent','wash')),
+  lease_id int references leases,
+  period date not null,
+  issued_on date not null,
+  due_on date not null,
+  bill_from text not null,
+  bill_to text not null,
+  net_cents int not null,
+  vat_percent int not null,
+  total_cents int not null,
+  cancelled boolean not null default false
+);
+-- Counts cancelled invoices too, so a cancelled rent invoice is never made again by itself.
+create unique index if not exists rent_once_a_month on invoices (lease_id, period);
+create index if not exists invoices_by_tenant on invoices (tenant_id);
+create table if not exists invoice_lines (
+  id serial primary key,
+  invoice_id int not null references invoices,
+  text text not null,
+  amount_cents int not null
+);
+
+create table if not exists wash_types (
+  id serial primary key,
+  unit_id int not null references units,
+  name text not null,
+  price_cents int not null check (price_cents > 0),
+  fleet_cents int not null check (fleet_cents > 0),      -- price for the rental companies
+  active boolean not null default true
+);
+create table if not exists washes (
+  id serial primary key,
+  unit_id int not null references units,
+  plate text not null,
+  type_name text not null,
+  price_cents int not null,
+  tenant_id int references tenants,          -- set = goes on that company's invoice
+  status text not null default 'waiting' check (status in ('waiting','washing','done','cancelled')),
+  washer_id int references staff,
+  invoice_id int references invoices,
+  hold boolean not null default false,       -- its invoice was cancelled: a person decides when to invoice again
+  created_at timestamptz not null default now(),
+  created_by int not null references staff,
+  done_at timestamptz
+);
+create index if not exists washes_by_status on washes (unit_id, status);
+create index if not exists washes_to_invoice on washes (tenant_id) where invoice_id is null;
+
+alter table payments add column if not exists invoice_id int references invoices;
+alter table payments add column if not exists wash_id int references washes;
+create index if not exists payments_by_invoice on payments (invoice_id);
+create index if not exists payments_by_wash on payments (wash_id);
+alter table payments drop constraint if exists payments_amount_cents_check;
+alter table payments add constraint payments_amount_cents_check check (amount_cents >= 0 or sale_id is not null or wash_id is not null);

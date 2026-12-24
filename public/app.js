@@ -52,24 +52,46 @@ async function start() {
 }
 
 // ---------- frame ----------
+const BIZ = [['today', 'Parking', 'parking'], ['showroom', 'Car showroom', 'showroom'], ['offices', 'Rental offices', 'offices'], ['wash', 'Car wash', 'wash']];
+const mine = () => BIZ.filter(b => can(b[2] + '.view')), many = () => mine().length > 1;
+// People with one business go straight to it. People with several get a home page.
 const tabs = () => [
-  can('parking.view') && ['today', can('showroom.view') ? 'Parking' : 'Today'], can('parking.view') && !can('showroom.view') && ['cars', 'Cars'],
-  can('showroom.view') && ['showroom', 'Showroom'],
+  ...(many() ? [['home', 'Home']] : mine().map(([k]) => [k, { today: 'Today', showroom: 'Showroom', offices: 'Offices', wash: 'Car wash' }[k]])),
+  can('parking.view') && !many() && ['cars', 'Cars'],
   can('money.view') && ['money', 'Money'], can('staff.manage') && ['staff', 'Staff'], ['more', 'More'],
 ].filter(Boolean);
-const views = { today, cars, showroom: (...a) => showroomView(...a), money: moneyView, staff, more };
+const views = { home, today, cars, money: moneyView, staff, more };
 let turn = 0;
 function frame(sign, body) {
-  root.innerHTML = `<header class="sign"><div class="wrap"><div class="bar"><span>${esc(me.name)}, ${esc(me.role)}</span><button id="out">${window.DEMO ? 'Change role' : 'Log out'}</button></div>${sign}</div></header>
+  root.innerHTML = `<header class="sign"><div class="wrap"><div class="bar">${many() && !tabs().some(t => t[0] === view) ? '<button class="back" id="back">Back to home</button>' : `<span>${esc(me.name)}, ${esc(me.role)}</span>`}<button id="out">${window.DEMO ? 'Change role' : 'Log out'}</button></div>${sign}</div></header>
     <main class="wrap">${body}</main>
-    <nav aria-label="Main"><div class="wrap">${tabs().map(([k, n]) => `<button data-view="${k}" ${k === view || (k === 'today' && view === 'cars' && can('showroom.view')) ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</div></nav>`;
+    <nav aria-label="Main"><div class="wrap">${tabs().map(([k, n]) => `<button data-view="${k}" ${k === view || (k === 'home' && !tabs().some(t => t[0] === view)) ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</div></nav>`;
   $('#out').onclick = async () => { await api('POST', '/logout').catch(() => {}); me = null; login(); };
+  if ($('#back')) $('#back').onclick = () => show('home');
   root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
 }
 async function show(v) {
   view = v; const t = ++turn;
   try { const draw = await views[v](); if (t === turn && me) { draw(); scrollTo(0, 0); } }
   catch (e) { if (me && t === turn) { frame('<h1>Could not load</h1>', `<p class="empty">${esc(e.message)}</p><button id="again">Try again</button>`); $('#again').onclick = () => show(v); } }
+}
+
+// ---------- home, for people with several businesses ----------
+async function home() {
+  const n = (c, one, more) => `${c} ${c === 1 ? one : more}`;
+  const facts = {
+    today: async () => { const p = await api('GET', '/parking'); cur = p.currency; const l = p.parked.filter(x => x.overdue).length; return [n(p.capacity - p.parked.length, 'space free', 'spaces free'), `${p.leaving.length} leaving today, ${l} late`]; },
+    showroom: async () => { const d = await api('GET', '/showroom'), c = s => d.cars.filter(x => x.status === s).length; return [n(c('for_sale'), 'car for sale', 'cars for sale'), `${c('reserved')} reserved${d.month ? `, ${d.month.sold} sold this month` : ''}`]; },
+    offices: async () => { const d = await api('GET', '/offices'), l = d.open.filter(i => i.late).reduce((a, i) => a + i.total_cents - i.paid_cents, 0); cur = d.currency; return [l ? `${money(l)} late` : 'No late payments', `${new Set(d.leases.map(x => x.office)).size} of ${d.count} offices rented`, l]; },
+    wash: async () => { const d = await api('GET', '/wash'), c = s => d.washes.filter(x => x.status === s).length; return [n(c('waiting'), 'car waiting', 'cars waiting'), `${c('washing')} being washed, ${c('done')} finished`]; },
+  };
+  const list = await Promise.all(mine().map(async ([k, name]) => [k, name, ...await facts[k]()]));
+  const m = can('money.view') ? await api('GET', '/money') : null, t = m && m.week.at(-1);
+  return () => {
+    frame(`<div class="head"><div class="p">P</div><h1>${t ? `${money(t.cash + t.card + t.bank)} received today` : 'All businesses'}</h1></div>`,
+      `<div class="biz">${list.map(([k, name, big, small, bad]) => `<button data-biz="${k}"><b>${name}</b><strong class="${bad ? 'late' : ''}">${big}</strong><small>${small}</small></button>`).join('')}</div>`);
+    root.querySelectorAll('[data-biz]').forEach(b => b.onclick = () => show(b.dataset.biz));
+  };
 }
 
 // ---------- parking ----------
@@ -89,7 +111,7 @@ async function today() {
       <div class="bays" role="img" aria-label="${p.parked.length} of ${p.capacity} spaces taken">${Array.from({ length: p.capacity }, (_, i) => { const x = bySpace.get(i + 1); return `<i class="${x ? x.overdue ? 'on late' : 'on' : ''}"></i>`; }).join('')}</div>
       <div class="key"><span>${p.parked.length} parked</span><span>${lateN} late, in red</span>${p.income_today === undefined ? '' : `<span>${money(p.income_today)} taken today</span>`}</div>`,
       `${can('parking.gate') ? '<div class="acts pair" style="margin:0 0 28px"><button class="go" id="gate">Car at the gate</button><button id="book">New booking</button></div>' : ''}
-      ${can('showroom.view') ? '<button id="all" style="width:100%;margin-bottom:28px">Find a car</button>' : ''}
+      ${many() ? '<button id="all" style="width:100%;margin-bottom:28px">Find a car</button>' : ''}
       <section><h2>Leaving today (${p.leaving.length})</h2>${p.leaving.map(s => stayRow(s, leaves(s))).join('') || '<p class="empty">No more cars leave today.</p>'}</section>
       <section><h2>Arriving today (${p.arriving.length})</h2>${p.arriving.map(s => stayRow(s, arrives(s))).join('') || '<p class="empty">No more bookings arrive today.</p>'}</section>`);
     bindStays();
@@ -227,8 +249,9 @@ async function more() {
     if ($('#pw')) onSubmit($('#pw'), async d => { await api('POST', '/password', d); $('#pw').reset(); toast('Password changed'); });
   };
 }
-const showroomView = window.Showroom({ api, can, money, when, local, esc, frame, openSheet, onSubmit, run, done, show, sheet, root, setCur: c => cur = c });
+const shared = { api, can, money, when, local, esc, frame, openSheet, onSubmit, run, done, show, sheet, root, setCur: c => cur = c };
+Object.assign(views, { showroom: Showroom(shared), offices: Offices(shared), wash: Wash(shared) });
 // Keep the board fresh while it is open, without interrupting a form.
-setInterval(() => { if (me && view === 'today' && !sheet.open && !document.hidden) { const y = scrollY; show('today').then(() => scrollTo(0, y)); } }, 60000);
+setInterval(() => { if (me && ['home', 'today'].includes(view) && !sheet.open && !document.hidden) { const y = scrollY; show(view).then(() => scrollTo(0, y)); } }, 60000);
 start();
 }

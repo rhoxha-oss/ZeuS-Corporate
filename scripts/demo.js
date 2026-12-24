@@ -27,10 +27,10 @@ db.cars = [['Volkswagen', 'Golf', 2019, 92000, 'Diesel', 'Hatchback', 'Blue', 14
   .forEach(([id, customer, price, paid, papers]) => { db.cars[id - 1].sale = { id, customer, phone: '+1 555 012' + id, price_cents: price * 100, paid_cents: paid * 100, papers, seller: 'Blerta (sample)' }; });
 [[-3, 2000, 'card'], [-2, 14200, 'bank'], [-1, 16700, 'bank']].forEach(([d, n, m]) => db.pays.push({ day: new Date(t + d * DAY).toDateString(), by: 'Blerta (sample)', cash: 0, card: 0, bank: 0, [m]: n * 100, unit: 'showroom' }));
 db.drives = [{ id: 1, car_id: 3, at: at(.08), name: 'Sofia Costa', phone: '+1 555 0131' }, { id: 2, car_id: 1, at: at(1.1), name: 'John Miller', phone: '+1 555 0132' }];
-const U = [['parking', 'Parking', true], ['offices', 'Rental offices'], ['energy', 'Solar and EV charging'], ['wash', 'Car wash'], ['shop', 'Tobacco shop'], ['showroom', 'Car showroom', true], ['maintenance', 'Maintenance']];
+const U = [['parking', 'Parking', true], ['offices', 'Rental offices', true], ['energy', 'Solar and EV charging'], ['wash', 'Car wash', true], ['shop', 'Tobacco shop'], ['showroom', 'Car showroom', true], ['maintenance', 'Maintenance']];
 const ROLES = /*ROLES*/[];
 const role = k => ROLES.find(r => r.key === k);
-[['Sample manager', 'location_manager'], ['Genti (sample)', 'parking_manager'], ['Arta (sample)', 'parking_cashier'], ['Ilir (sample)', 'gate_attendant'], ['Dea (sample)', 'sales_manager'], ['Blerta (sample)', 'salesperson'], ['Andi (sample)', 'paperwork_officer'], ['Mira (sample)', 'wash_supervisor'], ['Sokol (sample)', 'electrician']]
+[['Sample manager', 'location_manager'], ['Genti (sample)', 'parking_manager'], ['Arta (sample)', 'parking_cashier'], ['Ilir (sample)', 'gate_attendant'], ['Dea (sample)', 'sales_manager'], ['Blerta (sample)', 'salesperson'], ['Andi (sample)', 'paperwork_officer'], ['Vera (sample)', 'property_manager'], ['Mira (sample)', 'wash_supervisor'], ['Lira (sample)', 'wash_cashier'], ['Besnik (sample)', 'washer'], ['Sokol (sample)', 'electrician']]
   .forEach(([name, r], i) => db.staff.push({ id: i + 1, name, phone: '+1 555 010' + i, role_key: r, active: true }));
 let who = null;
 const fail = m => { throw new Error(m); };
@@ -41,7 +41,7 @@ const seen = r => r.rank > role(who).rank && (!myKind() || r.unit_kind === myKin
 const full = s => ({ ...s, role: role(s.role_key).name, rank: role(s.role_key).rank, unit: U.find(u => u[0] === role(s.role_key).unit_kind)?.[1] || null });
 const parked = () => db.stays.filter(s => s.status === 'parked');
 const free = () => { for (let i = 1; i <= db.capacity; i++) if (!parked().some(s => s.space === i)) return i; fail('The car park is full.'); };
-const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)' };
+const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)' };
 async function api(method, url, b = {}) {
   const [p, qs] = url.split('?'), q = new URLSearchParams(qs), m = p.match(/^\/(stays|staff)\/(\d+)(?:\/(\w+))?$/), now = new Date();
   if (p === '/me') { if (!who) fail('Please log in.'); const r = role(who); return { name: ME[who], role: r.name, rank: r.rank, perms: r.perms }; }
@@ -74,6 +74,7 @@ async function api(method, url, b = {}) {
     const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { day: [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'), ...add(mine.filter(x => x.day === d.toDateString())) }; });
     const t = mine.filter(x => today(x.day)); return { currency: 'EUR', week, units: U.filter(u => u[2] && (!myKind() || u[0] === myKind())).map(([k, name]) => ({ name, ...add(mine.filter(x => x.unit === k)) })), people: [...new Set(t.map(x => x.by))].map(name => ({ name, ...add(t.filter(x => x.by === name)) })) }; }
   const sr = p.match(/^\/(showroom|cars|sales|drives)(?:\/(\d+))?(?:\/(\w+))?(?:\/(\d+))?$/);
+  if (/^\/(wash|washes|offices|invoices|tenants|leases)(\/|$)/.test(p)) return rentals(method, p, q, b);
   if (sr) return showroom(method, sr, b);
   has('staff.manage');
   if (p === '/roles') return ROLES.filter(seen);
@@ -109,10 +110,64 @@ function showroom(method, [, kind, id, act, sub], b) {
   if (act === 'cancel') { has('showroom.manage'); if (c.sale.paid_cents && b.refund !== 'keep') money(-c.sale.paid_cents, b.refund); c.sale = null; c.status = 'for_sale'; return {}; }
   fail('Not found.');
 }
+const iso = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+const NOW = new Date(), mon = (n, d = 1) => iso(new Date(NOW.getFullYear(), NOW.getMonth() + n, d));
+db.set = { vat: 0, wash_vat: 0, count: 12, from: 'Your company name (sample)\nAirport road 1' };
+db.types = [['Outside only', 500, 400], ['Inside and outside', 1000, 800], ['Full clean', 2500, 2000]].map(([name, price_cents, fleet_cents], i) => ({ id: i + 1, name, price_cents, fleet_cents }));
+db.tenants = ['Blue Road Rentals', 'City Wheels', 'Sunny Cars', 'Easy Drive', 'Coast Rent', 'Alpine Auto', 'Go Mobility', 'Star Cars', 'Metro Rent'].map((name, i) => ({ id: i + 1, name: name, contact: names[i], phone: '+1 555 014' + i }));
+db.leases = [1, 2, 3, 4, 5, 6, 7, 8, 9, 1].map((tenant_id, i) => ({ id: i + 1, office: i + 1, tenant_id, rent_cents: 45000, first_month: mon(-8), ends_on: i === 3 ? iso(new Date(t + 40 * DAY)) : null }));
+db.inv = []; db.washes = []; let ino = 0, wid = 0;
+const tname = id => db.tenants.find(x => x.id === id)?.name || null;
+const mkInv = o => { const net = o.lines.reduce((a, l) => a + l.amount_cents, 0); const i = { id: ++ino, number: `${NOW.getFullYear()}-${String(ino).padStart(4, '0')}`, bill_from: db.set.from, bill_to: tname(o.tenant_id), net_cents: net, total_cents: net + Math.round(net * o.vat_percent / 100), issued_on: iso(NOW), payments: [], cancelled: false, ...o }; db.inv.push(i); return i; };
+const settle = (i, at) => i.payments.push({ amount_cents: i.total_cents, method: 'bank', taken_at: at });
+const dayName = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+const mkRent = (l, period) => mkInv({ kind: 'rent', tenant_id: l.tenant_id, lease: l.id, period, due_on: period.slice(0, 8) + '05', vat_percent: db.set.vat, lines: [{ text: `Rent, office ${l.office}, ${dayName(period)}`, amount_cents: l.rent_cents }] });
+[-1, 0].forEach(n => db.leases.forEach(l => { const i = mkRent(l, mon(n)); i.issued_on = mon(n); if (n < 0 && l.id !== 5 || n === 0 && ![2, 5].includes(l.id)) settle(i, mon(n, 4) + 'T10:00'); }));
+{ const i = mkInv({ kind: 'wash', tenant_id: 1, period: mon(-1), due_on: mon(0, 5), vat_percent: 0, lines: [3, 9, 17, 24].map(n => ({ text: `${mon(-1, n).split('-').reverse().join('/')}, ${plate(n)}, Inside and outside`, amount_cents: 800 })) }); i.issued_on = mon(0); }
+const mkWash = o => { const w = { id: ++wid, plate: plate(wid + 40), type_name: 'Inside and outside', price_cents: 1000, tenant_id: null, status: 'waiting', washer: null, paid_cents: 0, created_at: at(-.03), done_at: null, invoiced: false, ...o }; db.washes.push(w); return w; };
+mkWash({ status: 'washing', washer: 'Besnik (sample)', paid_cents: 1000 }); mkWash({ status: 'washing', washer: 'Besnik (sample)', tenant_id: 3, price_cents: 800 });
+mkWash({ paid_cents: 1000 }); mkWash({ tenant_id: 1, price_cents: 400, type_name: 'Outside only' }); mkWash({});
+mkWash({ status: 'done', washer: 'Besnik (sample)', done_at: at(0), paid_cents: 1000 }); mkWash({ status: 'done', washer: 'Besnik (sample)', done_at: at(0), tenant_id: 1, price_cents: 800 }); mkWash({ status: 'done', washer: 'Besnik (sample)', done_at: at(0), price_cents: 2500, type_name: 'Full clean' });
+const book = (unit, n, m) => db.pays.push({ day: new Date().toDateString(), by: ME[who], cash: 0, card: 0, bank: 0, [m]: n, unit });
+[[-4, 120, 60], [-3, 145, 80], [-2, 95, 110], [-1, 160, 75], [0, 30, 0]].forEach(([d, c, k]) => db.pays.push({ day: new Date(t + d * DAY).toDateString(), by: 'Lira (sample)', cash: c * 100, card: k * 100, bank: 0, unit: 'wash' }));
+const paidOf = i => i.payments.reduce((a, p) => a + p.amount_cents, 0);
+const showInv = i => ({ ...i, payments: [...i.payments], paid_cents: paidOf(i), late: !i.cancelled && i.due_on < iso(new Date()) && paidOf(i) < i.total_cents });
+const renting = id => db.leases.some(l => l.tenant_id === id && (!l.ends_on || l.ends_on >= iso(new Date())));
+function rentals(method, p, q, b) {
+  const [, kind, id, act] = p.match(/^\/(\w+)(?:\/(\w+))?(?:\/([\w-]+))?$/), day = iso(new Date());
+  if (kind === 'wash' && !id) { has('wash.view'); return { currency: 'EUR', types: db.types, companies: db.tenants.filter(x => renting(x.id)), people: ((n) => n ? [{ name: 'Besnik (sample)', n }] : [])(db.washes.filter(w => w.status === 'done' && w.washer === 'Besnik (sample)').length), washes: db.washes.filter(w => w.status !== 'cancelled').map(w => ({ ...w, company: tname(w.tenant_id) })) }; }
+  if (kind === 'wash') { has('wash.manage'); if (!b.types.length || !b.types.every(x => x.price_cents > 0 && x.fleet_cents > 0)) fail('Give every wash type a name and both prices.'); db.types = b.types.map((x, i) => ({ ...x, id: Date.now() + i })); return {}; }
+  if (kind === 'washes' && !id) { has('wash.pay'); const x = db.types.find(y => y.id === b.type), pl = Rules.cleanPlate(b.plate); if (pl.length < 3) fail('Enter the plate number.'); if (db.washes.some(w => w.plate === pl && ['waiting', 'washing'].includes(w.status))) fail(`${pl} is already in the queue.`);
+    const price = b.company ? x.fleet_cents : x.price_cents; if (b.method) book('wash', price, b.method); return mkWash({ plate: pl, type_name: x.name, price_cents: price, tenant_id: b.company || null, paid_cents: b.method ? price : 0, created_at: new Date().toISOString() }); }
+  if (kind === 'washes') { const w = db.washes.find(x => x.id == id);
+    if (act === 'start') { has('wash.work'); w.status = 'washing'; w.washer = ME[who]; } if (act === 'finish') { has('wash.work'); w.status = 'done'; w.done_at = new Date().toISOString(); }
+    if (act === 'pay') { has('wash.pay'); w.paid_cents = w.price_cents; book('wash', w.price_cents, b.method); }
+    if (act === 'cancel') { has('wash.manage'); if (w.invoiced) fail('This wash is already on an invoice.'); if (w.paid_cents) book('wash', -w.paid_cents, 'cash'); w.status = 'cancelled'; } return {}; }
+  has('offices.view');
+  const waiting = x => db.washes.filter(w => w.tenant_id === x && w.status === 'done' && !w.invoiced);
+  if (kind === 'offices' && !id) return { currency: 'EUR', due_day: 5, count: db.set.count, vat: db.set.vat, wash_vat: db.set.wash_vat, invoice_from: db.set.from,
+    leases: db.leases.filter(l => !l.ends_on || l.ends_on >= day).map(l => ({ ...l, tenant: tname(l.tenant_id), days_left: l.ends_on ? Math.round((new Date(l.ends_on) - new Date(day)) / DAY) : null })).sort((x, y) => x.office - y.office),
+    tenants: db.tenants.map(x => ({ ...x, washes: waiting(x.id).length, wash_cents: waiting(x.id).reduce((a, w) => a + w.price_cents, 0) })).sort((x, y) => x.name < y.name ? -1 : 1),
+    open: db.inv.filter(i => !i.cancelled && paidOf(i) < i.total_cents).map(showInv).sort((x, y) => x.due_on < y.due_on ? -1 : 1) };
+  if (kind === 'offices') { has('offices.manage'); Object.assign(db.set, { vat: b.vat, wash_vat: b.wash_vat, count: b.count, from: b.invoice_from }); return {}; }
+  if (kind === 'invoices' && !id) { const c = q.get('status') === 'cancelled'; return db.inv.filter(i => i.cancelled === c && (c || paidOf(i) >= i.total_cents)).map(showInv).reverse(); }
+  if (kind === 'invoices') { const i = db.inv.find(x => x.id == id); if (!act) return showInv(i);
+    if (act === 'pay') { has('offices.pay'); if (!(b.amount_cents > 0)) fail('Check the amount.'); if (b.amount_cents > i.total_cents - paidOf(i)) fail('That is more than they still owe.'); i.payments.push({ amount_cents: b.amount_cents, method: b.method, taken_at: new Date().toISOString() }); book(i.kind === 'rent' ? 'offices' : 'wash', b.amount_cents, b.method); }
+    if (act === 'cancel') { has('offices.manage'); i.cancelled = true; db.washes.forEach(w => { if (w.invoiced === i.id) w.invoiced = false; }); } return {}; }
+  if (kind === 'tenants' && act) { has('offices.pay'); const l = waiting(Number(id)); const i = mkInv({ kind: 'wash', tenant_id: Number(id), period: mon(0), due_on: day > mon(0, 5) ? mon(1, 5) : mon(0, 5), vat_percent: db.set.wash_vat, lines: l.map(w => ({ text: `${iso(new Date(w.done_at)).split('-').reverse().join('/')}, ${w.plate}, ${w.type_name}`, amount_cents: w.price_cents })) }); l.forEach(w => w.invoiced = i.id); return {}; }
+  has('offices.manage');
+  if (kind === 'tenants') { Object.assign(db.tenants.find(x => x.id == id), { name: b.name, contact: b.contact, phone: b.phone }); return {}; }
+  if (id) { const l = db.leases.find(x => x.id == id); if (b.ends_on && b.ends_on < l.first_month) fail('Check the end date.'); l.rent_cents = b.rent_cents; l.ends_on = b.ends_on; return {}; }
+  const first = b.first_month + '-01'; if (!b.tenant && !b.name) fail("Enter the company's name."); if (!b.tenant && db.tenants.some(x => x.name.toLowerCase() === b.name.toLowerCase())) fail('There is already a company with this name.'); if (b.ends_on && b.ends_on < first) fail('Check the end date.');
+  if (db.leases.some(l => l.office === b.office && (!l.ends_on || l.ends_on >= first) && (!b.ends_on || l.first_month <= b.ends_on))) fail(`Office ${b.office} is already rented for those dates.`);
+  let tenant_id = b.tenant; if (!tenant_id) { tenant_id = db.tenants.length + 1; db.tenants.push({ id: tenant_id, name: b.name, contact: b.contact, phone: b.phone }); }
+  const l = { id: db.leases.length + 1, office: b.office, tenant_id, rent_cents: b.rent_cents, first_month: first, ends_on: b.ends_on }; db.leases.push(l);
+  for (let n = -12; n <= 0; n++) if (mon(n) >= first) mkRent(l, mon(n)); return {};
+}
 function login(root, start) {
   root.innerHTML = `<div class="login"><div class="wrap"><div class="head"><div class="p">P</div><h1>Park &amp; Go<br>staff app</h1></div>
     <p style="margin-bottom:16px;font-weight:600">Choose who you are, to see what each person sees.</p>
-    <div class="acts">${Object.keys(ME).map(k => `<button class="dark" data-k="${k}">${role(k).name}</button>`).join('')}</div>
+    <div class="acts pair">${Object.keys(ME).map(k => `<button class="dark" data-k="${k}">${role(k).name}</button>`).join('')}</div>
     <p style="margin-top:18px">Preview with sample cars, people and prices. Changes disappear when you close or reload the page.</p></div></div>`;
   root.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { who = b.dataset.k; start(); });
 }

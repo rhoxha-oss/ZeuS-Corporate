@@ -90,7 +90,7 @@ app.get('/api/units', async (req, res) => {
 // ---------- parking ----------
 // One unit of each kind for now. When a second location gets one, let the caller choose which.
 async function unitOf(req, kind, db = pool, lock = '') {
-  const u = (await db.query(`select u.id,u.name,u.capacity,u.location_id,l.timezone,l.currency from units u join locations l on l.id=u.location_id
+  const u = (await db.query(`select u.id,u.name,u.capacity,u.location_id,u.vat_percent,l.timezone,l.currency from units u join locations l on l.id=u.location_id
     where u.kind=$3 and u.live and ${inScope} order by u.id limit 1 ${lock}`, [req.me.location_id, req.me.unit_id, kind])).rows[0];
   if (!u) throw new Fail(403, 'You do not work in this business.');
   return u;
@@ -225,7 +225,10 @@ app.put('/api/parking', need('parking.setup'), async (req, res) => {
   res.json({ ok: true });
 });
 
-require('./showroom')(app, { need, unitOf, Fail, log, text, id });
+const helpers = { need, unitOf, Fail, log, text, id };
+require('./showroom')(app, helpers);
+require('./wash')(app, helpers);
+require('./offices')(app, helpers);
 
 // ---------- money, for every business the person can see ----------
 app.get('/api/money', need('money.view'), async (req, res) => {
@@ -238,7 +241,7 @@ app.get('/api/money', need('money.view'), async (req, res) => {
     pool.query(`select u.name, ${by} from units u left join payments x on x.unit_id=u.id and ${day}>${today}-7
       where u.live and ${inScope} group by u.id order by u.id`, args),
     pool.query(`select s.name, ${by} from payments x join staff s on s.id=x.taken_by join units u on u.id=x.unit_id
-      where ${inScope} and ${day}=${today} group by s.id order by s.name`, args),
+      where (${inScope} or s.unit_id=$2) and ${day}=${today} group by s.id order by s.name`, args),
   ]);
   res.json({ currency: L.currency, week: week.rows, units: units.rows, people: people.rows });
 });

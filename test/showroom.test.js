@@ -85,7 +85,7 @@ test('cancel returns the deposit and puts the car back', async () => {
 });
 test('money adds up across businesses, and each manager sees only their own', async () => {
   const m = (await call('ceo', 'GET', '/api/money')).body;
-  assert.deepEqual(m.units, [{ name: 'Parking', cash: 0, card: 0, bank: 0 }, { name: 'Car showroom', cash: 100000, card: 0, bank: 1350000 }]);
+  assert.deepEqual(m.units.filter(u => u.cash || u.bank), [{ name: 'Car showroom', cash: 100000, card: 0, bank: 1350000 }]);
   assert.equal(m.week[6].bank, 1350000);
   assert.deepEqual((await call('park', 'GET', '/api/money')).body.units.map(u => u.name), ['Parking']);
   assert.equal((await call('park', 'GET', '/api/money')).body.people.length, 0);

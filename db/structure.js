@@ -1,12 +1,12 @@
 // The airport location: its businesses and staff roles. Safe to edit and re-run with `npm run setup`.
 const location = { name: 'Airport Park & Go', timezone: 'Europe/Tirane', currency: 'EUR' };
 
-// [kind, name, live, capacity]
+// [kind, name, live, capacity: parking spaces or number of offices]
 const units = [
   ['parking', 'Parking', true, 120],
-  ['offices', 'Rental offices', false, null],
+  ['offices', 'Rental offices', true, 12],
   ['energy', 'Solar and EV charging', false, null],
-  ['wash', 'Car wash', false, null],
+  ['wash', 'Car wash', true, null],
   ['shop', 'Tobacco shop', false, null],
   ['showroom', 'Car showroom', true, null],
   ['maintenance', 'Maintenance', false, null],
@@ -14,13 +14,15 @@ const units = [
 
 const P = { view: 'parking.view', gate: 'parking.gate', pay: 'parking.pay', setup: 'parking.setup', money: 'money.view', staff: 'staff.manage' };
 const C = { view: 'showroom.view', sell: 'showroom.sell', papers: 'showroom.papers', cost: 'showroom.cost', manage: 'showroom.manage' };
+const O = { view: 'offices.view', pay: 'offices.pay', manage: 'offices.manage' };
+const W = { view: 'wash.view', work: 'wash.work', pay: 'wash.pay', manage: 'wash.manage' };
 const parkingAll = Object.values(P);
 const showroomAll = [...Object.values(C), P.money, P.staff];
-const all = [...new Set([...parkingAll, ...showroomAll])];
+const all = [...new Set([...parkingAll, ...showroomAll, ...Object.values(O), ...Object.values(W)])];
 // [key, name, rank, unit kind, reports to, permissions]
 const roles = [
   ['ceo', 'CEO', 0, null, null, all],
-  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money, C.view, C.cost]],
+  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money, C.view, C.cost, O.view, O.pay, W.view]],
   ['hr_head', 'Head of HR', 10, null, 'ceo', [P.staff]],
   ['location_manager', 'Location manager', 20, null, 'ceo', all],
   ['parking_manager', 'Parking manager', 30, 'parking', 'location_manager', parkingAll],
@@ -28,14 +30,14 @@ const roles = [
   ['parking_cashier', 'Parking cashier', 50, 'parking', 'parking_supervisor', [P.view, P.gate, P.pay]],
   ['gate_attendant', 'Gate attendant', 50, 'parking', 'parking_supervisor', [P.view, P.gate]],
   ['shuttle_driver', 'Shuttle driver', 50, 'parking', 'parking_supervisor', [P.view]],
-  ['property_manager', 'Property manager', 30, 'offices', 'location_manager', [P.staff]],
-  ['billing_officer', 'Contracts and billing officer', 50, 'offices', 'property_manager', []],
+  ['property_manager', 'Property manager', 30, 'offices', 'location_manager', [...Object.values(O), P.money, P.staff]],
+  ['billing_officer', 'Contracts and billing officer', 50, 'offices', 'property_manager', [O.view, O.pay]],
   ['energy_manager', 'Energy manager', 30, 'energy', 'location_manager', [P.staff]],
   ['charger_technician', 'Charger technician', 50, 'energy', 'energy_manager', []],
   ['charger_support', 'Customer support', 50, 'energy', 'energy_manager', []],
-  ['wash_supervisor', 'Car wash supervisor', 30, 'wash', 'location_manager', [P.staff]],
-  ['washer', 'Washer', 50, 'wash', 'wash_supervisor', []],
-  ['wash_cashier', 'Car wash cashier', 50, 'wash', 'wash_supervisor', []],
+  ['wash_supervisor', 'Car wash supervisor', 30, 'wash', 'location_manager', [...Object.values(W), P.money, P.staff]],
+  ['washer', 'Washer', 50, 'wash', 'wash_supervisor', [W.view, W.work]],
+  ['wash_cashier', 'Car wash cashier', 50, 'wash', 'wash_supervisor', [W.view, W.pay]],
   ['shop_manager', 'Shop manager', 30, 'shop', 'location_manager', [P.staff]],
   ['shop_seller', 'Shop seller', 50, 'shop', 'shop_manager', []],
   ['sales_manager', 'Sales manager', 30, 'showroom', 'location_manager', showroomAll],
@@ -50,4 +52,7 @@ const roles = [
 // Placeholder prices: [from this many days, cents per day]. Managers change them in the app.
 const rates = [[1, 1000], [4, 800], [8, 600]];
 
-module.exports = { location, units, roles, rates };
+// Placeholder car wash prices: [name, normal cents, rental company cents].
+const washTypes = [['Outside only', 500, 400], ['Inside and outside', 1000, 800], ['Full clean', 2500, 2000]];
+
+module.exports = { location, units, roles, rates, washTypes };

@@ -27,10 +27,10 @@ db.cars = [['Volkswagen', 'Golf', 2019, 92000, 'Diesel', 'Hatchback', 'Blue', 14
   .forEach(([id, customer, price, paid, papers]) => { db.cars[id - 1].sale = { id, customer, phone: '+1 555 012' + id, price_cents: price * 100, paid_cents: paid * 100, papers, seller: 'Blerta (sample)' }; });
 [[-3, 2000, 'card'], [-2, 14200, 'bank'], [-1, 16700, 'bank']].forEach(([d, n, m]) => db.pays.push({ day: new Date(t + d * DAY).toDateString(), by: 'Blerta (sample)', cash: 0, card: 0, bank: 0, [m]: n * 100, unit: 'showroom' }));
 db.drives = [{ id: 1, car_id: 3, at: at(.08), name: 'Sofia Costa', phone: '+1 555 0131' }, { id: 2, car_id: 1, at: at(1.1), name: 'John Miller', phone: '+1 555 0132' }];
-const U = [['parking', 'Parking', true], ['offices', 'Rental offices', true], ['energy', 'Solar and EV charging'], ['wash', 'Car wash', true], ['shop', 'Tobacco shop'], ['showroom', 'Car showroom', true], ['maintenance', 'Maintenance']];
+const U = [['parking', 'Parking', true], ['offices', 'Rental offices', true], ['energy', 'Solar and EV charging', true], ['wash', 'Car wash', true], ['shop', 'Tobacco shop'], ['showroom', 'Car showroom', true], ['maintenance', 'Maintenance']];
 const ROLES = /*ROLES*/[];
 const role = k => ROLES.find(r => r.key === k);
-[['Sample manager', 'location_manager'], ['Genti (sample)', 'parking_manager'], ['Arta (sample)', 'parking_cashier'], ['Ilir (sample)', 'gate_attendant'], ['Dea (sample)', 'sales_manager'], ['Blerta (sample)', 'salesperson'], ['Andi (sample)', 'paperwork_officer'], ['Vera (sample)', 'property_manager'], ['Mira (sample)', 'wash_supervisor'], ['Lira (sample)', 'wash_cashier'], ['Besnik (sample)', 'washer'], ['Sokol (sample)', 'electrician']]
+[['Sample manager', 'location_manager'], ['Genti (sample)', 'parking_manager'], ['Arta (sample)', 'parking_cashier'], ['Ilir (sample)', 'gate_attendant'], ['Dea (sample)', 'sales_manager'], ['Blerta (sample)', 'salesperson'], ['Andi (sample)', 'paperwork_officer'], ['Vera (sample)', 'property_manager'], ['Mira (sample)', 'wash_supervisor'], ['Rea (sample)', 'energy_manager'], ['Eva (sample)', 'charger_support'], ['Taulant (sample)', 'charger_technician'], ['Lira (sample)', 'wash_cashier'], ['Besnik (sample)', 'washer'], ['Sokol (sample)', 'electrician']]
   .forEach(([name, r], i) => db.staff.push({ id: i + 1, name, phone: '+1 555 010' + i, role_key: r, active: true }));
 let who = null;
 const fail = m => { throw new Error(m); };
@@ -41,7 +41,7 @@ const seen = r => r.rank > role(who).rank && (!myKind() || r.unit_kind === myKin
 const full = s => ({ ...s, role: role(s.role_key).name, rank: role(s.role_key).rank, unit: U.find(u => u[0] === role(s.role_key).unit_kind)?.[1] || null });
 const parked = () => db.stays.filter(s => s.status === 'parked');
 const free = () => { for (let i = 1; i <= db.capacity; i++) if (!parked().some(s => s.space === i)) return i; fail('The car park is full.'); };
-const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)' };
+const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)', energy_manager: 'Rea (sample)', charger_support: 'Eva (sample)', charger_technician: 'Taulant (sample)' };
 async function api(method, url, b = {}) {
   const [p, qs] = url.split('?'), q = new URLSearchParams(qs), m = p.match(/^\/(stays|staff)\/(\d+)(?:\/(\w+))?$/), now = new Date();
   if (p === '/me') { if (!who) fail('Please log in.'); const r = role(who); return { name: ME[who], role: r.name, rank: r.rank, perms: r.perms }; }
@@ -75,6 +75,7 @@ async function api(method, url, b = {}) {
     const t = mine.filter(x => today(x.day)); return { currency: 'EUR', week, units: U.filter(u => u[2] && (!myKind() || u[0] === myKind())).map(([k, name]) => ({ name, ...add(mine.filter(x => x.unit === k)) })), people: [...new Set(t.map(x => x.by))].map(name => ({ name, ...add(t.filter(x => x.by === name)) })) }; }
   const sr = p.match(/^\/(showroom|cars|sales|drives)(?:\/(\d+))?(?:\/(\w+))?(?:\/(\d+))?$/);
   if (/^\/(wash|washes|offices|invoices|tenants|leases)(\/|$)/.test(p)) return rentals(method, p, q, b);
+  if (/^\/(energy|chargers|charges)(\/|$)/.test(p)) return energy(method, p, b);
   if (sr) return showroom(method, sr, b);
   has('staff.manage');
   if (p === '/roles') return ROLES.filter(seen);
@@ -163,6 +164,36 @@ function rentals(method, p, q, b) {
   let tenant_id = b.tenant; if (!tenant_id) { tenant_id = db.tenants.length + 1; db.tenants.push({ id: tenant_id, name: b.name, contact: b.contact, phone: b.phone }); }
   const l = { id: db.leases.length + 1, office: b.office, tenant_id, rent_cents: b.rent_cents, first_month: first, ends_on: b.ends_on }; db.leases.push(l);
   for (let n = -12; n <= 0; n++) if (mon(n) >= first) mkRent(l, mon(n)); return {};
+}
+db.eprice = { ac_mills: 350, dc_mills: 550 }; let xid = 0;
+db.chargers = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, number: i + 1, kind: i < 20 ? 'AC' : 'DC', kw: i < 20 ? 22 : 60, active: true, fault: null, reported_at: null, faults: [] }));
+db.charges = [];
+const charge = o => { const x = { id: ++xid, plate: 'EV' + (200 + xid * 13) + 'ABCDEFGH'[xid % 8], status: 'charging', price_mills: 350, started_at: at(-.05), ended_at: null, wh: null, amount_cents: null, paid_cents: 0, ...o }; db.charges.push(x); return x; };
+[[2, .02], [3, .06], [6, .1], [9, .04], [14, .08], [17, .01], [21, .015], [23, .02]].forEach(([n, a]) => charge({ charger_id: n, started_at: at(-a), price_mills: n > 20 ? 550 : 350 }));
+for (let k = 0; k < 6; k++) for (let j = 0; j < 14 + k * 2; j++) { const n = 1 + (k * 7 + j * 3) % 25, wh = 9000 + (j * 7919 + k * 3571) % 38000, m = n > 20 ? 550 : 350, c = Rules.chargeCents(wh, m); charge({ charger_id: n, status: 'done', ended_at: at(k - 6 + j / 400), wh, price_mills: m, amount_cents: c, paid_cents: c }); db.pays.push({ day: new Date(t + (k - 6 + j / 400) * DAY).toDateString(), by: 'Eva (sample)', cash: 0, bank: 0, card: c, unit: 'energy' }); }
+charge({ charger_id: 5, status: 'done', ended_at: new Date().toISOString(), wh: 18400, amount_cents: 644 });
+Object.assign(db.chargers[11], { fault: 'Screen is black, no power', reported_at: at(-.2) }); Object.assign(db.chargers[23], { fault: 'Cable lock is stuck', reported_at: at(-1.1) });
+db.chargers[7].faults = [{ note: 'Card reader not working', fixed_at: at(-3), fix_note: 'Restarted and updated', fixed_by: 'Taulant (sample)' }];
+db.days = Object.fromEntries([410, 385, 460, 290, 445, 430].map((n, i) => [day(i - 6), { solar_kwh: n, grid_kwh: [60, 110, 90, 330, 200, 290][i] }]));
+function energy(method, p, b) {
+  const [, kind, id, act] = p.match(/^\/(\w+)(?:\/(\w+))?(?:\/(\w+))?$/), some = (...l) => l.some(x => role(who).perms.includes(x)) || fail('Your role does not allow this.');
+  has('energy.view'); const book = (n, m) => db.pays.push({ day: new Date().toDateString(), by: ME[who], cash: 0, card: 0, bank: 0, [m]: n, unit: 'energy' });
+  if (kind === 'energy' && !id) return { currency: 'EUR', prices: { ...db.eprice }, chargers: db.chargers.filter(c => c.active).map(c => { const x = db.charges.find(y => y.charger_id === c.id && y.status === 'charging'); return { ...c, session: x?.id || null, plate: x?.plate, started_at: x?.started_at, price_mills: x?.price_mills }; }),
+    unpaid: db.charges.filter(x => x.status === 'done' && x.paid_cents < x.amount_cents).map(x => ({ ...x, number: x.charger_id })),
+    week: Array.from({ length: 7 }, (_, i) => { const k = day(i - 6), l = db.charges.filter(x => x.status === 'done' && iso(new Date(x.ended_at)) === k); return { day: k, solar_kwh: null, grid_kwh: null, ...db.days[k], sold_wh: l.reduce((a, x) => a + x.wh, 0), sessions: l.length }; }) };
+  if (id === 'prices') { has('energy.manage'); db.eprice = b; return {}; }
+  if (id === 'day') { some('energy.fix', 'energy.manage'); db.days[b.day] = { solar_kwh: b.solar_kwh, grid_kwh: b.grid_kwh }; return {}; }
+  if (kind === 'charges') { const x = db.charges.find(y => y.id == id);
+    if (act === 'stop') { has('energy.serve'); if (!(b.wh >= 0 && b.wh <= 300000)) fail('Enter the energy in kWh, up to 300.'); const c = Rules.chargeCents(b.wh, x.price_mills); Object.assign(x, { status: 'done', ended_at: new Date().toISOString(), wh: b.wh, amount_cents: c, paid_cents: b.method ? c : 0 }); if (b.method) book(c, b.method); return { amount_cents: c }; }
+    if (act === 'pay') { has('energy.serve'); x.paid_cents = x.amount_cents; book(x.amount_cents, b.method); return {}; }
+    has('energy.manage'); if (x.paid_cents) book(-x.paid_cents, 'card'); x.status = 'cancelled'; x.ended_at ||= new Date().toISOString(); return {}; }
+  const c = db.chargers.find(x => x.id == id);
+  if (act === 'history') return { sessions: db.charges.filter(x => x.charger_id === c.id && x.status !== 'charging').sort((x, y) => x.ended_at < y.ended_at ? 1 : -1).slice(0, 10).map(x => ({ ...x })), faults: c.faults };
+  if (act === 'start') { has('energy.serve'); const plate = Rules.cleanPlate(b.plate); if (plate.length < 3) fail('Enter the plate number.'); charge({ charger_id: c.id, plate, started_at: new Date().toISOString(), price_mills: c.kind === 'DC' ? db.eprice.dc_mills : db.eprice.ac_mills }); return {}; }
+  if (act === 'fault') { some('energy.serve', 'energy.fix', 'energy.manage'); c.fault = b.note; c.reported_at = new Date().toISOString(); return {}; }
+  if (act === 'fixed') { has('energy.fix'); c.faults.unshift({ note: c.fault, fixed_at: new Date().toISOString(), fix_note: b.note, fixed_by: ME[who] }); c.fault = null; return {}; }
+  has('energy.manage'); if (c) { Object.assign(c, { kind: b.kind, kw: b.kw, active: b.active }); return {}; }
+  const n = db.chargers.length + 1; db.chargers.push({ id: n, number: n, kind: b.kind, kw: b.kw, active: true, fault: null, reported_at: null, faults: [] }); return { number: n };
 }
 function login(root, start) {
   root.innerHTML = `<div class="login"><div class="wrap"><div class="head"><div class="p">P</div><h1>Park &amp; Go<br>staff app</h1></div>

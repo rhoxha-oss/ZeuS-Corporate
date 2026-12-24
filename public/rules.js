@@ -18,6 +18,8 @@
   const FUELS = ['Diesel', 'Petrol', 'Hybrid', 'Electric', 'LPG'];
   const BODIES = ['Hatchback', 'Sedan', 'SUV', 'Van'];
   const COLORS = { Black: '#26282b', White: '#f7f7f4', Silver: '#b4b9be', Grey: '#6d7378', Blue: '#1f5fae', Red: '#c4210f', Green: '#2f6b46', Brown: '#74503a' };
-  const api = { PAPERS, FUELS, BODIES, COLORS, days, price, cleanPlate, cleanPhone };
+  // Energy in watt-hours, price in thousandths of a euro per kWh, answer in cents.
+  const chargeCents = (wh, mills) => Math.round(wh * mills / 10000);
+  const api = { chargeCents, PAPERS, FUELS, BODIES, COLORS, days, price, cleanPlate, cleanPhone };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

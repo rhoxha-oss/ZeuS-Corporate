@@ -49,6 +49,12 @@ async function setup() {
     const wash = (await c.query(`select id from units where location_id=$1 and kind='wash'`, [loc])).rows[0].id;
     if (!(await c.query('select 1 from wash_types where unit_id=$1', [wash])).rowCount)
       for (const w of S.washTypes) await c.query('insert into wash_types(unit_id,name,price_cents,fleet_cents) values($1,$2,$3,$4)', [wash, ...w]);
+    const energy = (await c.query(`select id from units where location_id=$1 and kind='energy'`, [loc])).rows[0].id;
+    await c.query('insert into energy_prices values($1,$2,$3) on conflict do nothing', [energy, ...S.energyPrices]);
+    if (!(await c.query('select 1 from chargers where unit_id=$1', [energy])).rowCount) {
+      let n = 0;
+      for (const [count, kind, kw] of S.chargers) for (let i = 0; i < count; i++) await c.query('insert into chargers(unit_id,number,kind,kw) values($1,$2,$3,$4)', [energy, ++n, kind, kw]);
+    }
   });
 }
 module.exports = { pool, tx, setup, hashPassword, checkPassword };

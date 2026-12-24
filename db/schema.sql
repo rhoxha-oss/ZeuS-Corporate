@@ -249,5 +249,59 @@ alter table payments add column if not exists invoice_id int references invoices
 alter table payments add column if not exists wash_id int references washes;
 create index if not exists payments_by_invoice on payments (invoice_id);
 create index if not exists payments_by_wash on payments (wash_id);
+
+-- ---------- solar and EV charging ----------
+-- Energy prices are in thousandths of a euro per kWh, so 0.355 can be stored exactly.
+create table if not exists energy_prices (
+  unit_id int primary key references units,
+  ac_mills int not null check (ac_mills > 0),
+  dc_mills int not null check (dc_mills > 0)
+);
+create table if not exists chargers (
+  id serial primary key,
+  unit_id int not null references units,
+  number int not null,
+  kind text not null check (kind in ('AC','DC')),
+  kw int not null check (kw > 0),
+  active boolean not null default true,
+  unique (unit_id, number)
+);
+create table if not exists charges (
+  id serial primary key,
+  charger_id int not null references chargers,
+  plate text not null,
+  price_mills int not null,
+  status text not null default 'charging' check (status in ('charging','done','cancelled')),
+  started_at timestamptz not null default now(),
+  started_by int not null references staff,
+  ended_at timestamptz,
+  wh int check (wh >= 0),
+  amount_cents int check (amount_cents >= 0)
+);
+create unique index if not exists one_car_per_charger on charges (charger_id) where status = 'charging';
+create index if not exists charges_by_charger on charges (charger_id, ended_at);
+create table if not exists charger_faults (
+  id serial primary key,
+  charger_id int not null references chargers,
+  note text not null,
+  reported_by int not null references staff,
+  reported_at timestamptz not null default now(),
+  fixed_by int references staff,
+  fixed_at timestamptz,
+  fix_note text not null default ''
+);
+create unique index if not exists one_open_fault on charger_faults (charger_id) where fixed_at is null;
+create table if not exists energy_days (
+  unit_id int not null references units,
+  day date not null,
+  solar_kwh int not null check (solar_kwh >= 0),
+  grid_kwh int not null check (grid_kwh >= 0),
+  primary key (unit_id, day)
+);
+alter table payments add column if not exists charge_id int references charges;
+create index if not exists payments_by_charge on payments (charge_id);
+
+-- Only these can be negative, for refunds. Keep this last: it covers every column above.
 alter table payments drop constraint if exists payments_amount_cents_check;
-alter table payments add constraint payments_amount_cents_check check (amount_cents >= 0 or sale_id is not null or wash_id is not null);
+alter table payments add constraint payments_amount_cents_check
+  check (amount_cents >= 0 or sale_id is not null or wash_id is not null or charge_id is not null);

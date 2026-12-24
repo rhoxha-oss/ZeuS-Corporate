@@ -52,11 +52,11 @@ async function start() {
 }
 
 // ---------- frame ----------
-const BIZ = [['today', 'Parking', 'parking'], ['showroom', 'Car showroom', 'showroom'], ['offices', 'Rental offices', 'offices'], ['wash', 'Car wash', 'wash']];
+const BIZ = [['today', 'Parking', 'parking'], ['showroom', 'Car showroom', 'showroom'], ['offices', 'Rental offices', 'offices'], ['wash', 'Car wash', 'wash'], ['energy', 'Solar and EV charging', 'energy']];
 const mine = () => BIZ.filter(b => can(b[2] + '.view')), many = () => mine().length > 1;
 // People with one business go straight to it. People with several get a home page.
 const tabs = () => [
-  ...(many() ? [['home', 'Home']] : mine().map(([k]) => [k, { today: 'Today', showroom: 'Showroom', offices: 'Offices', wash: 'Car wash' }[k]])),
+  ...(many() ? [['home', 'Home']] : mine().map(([k]) => [k, { today: 'Today', showroom: 'Showroom', offices: 'Offices', wash: 'Car wash', energy: 'Chargers' }[k]])),
   can('parking.view') && !many() && ['cars', 'Cars'],
   can('money.view') && ['money', 'Money'], can('staff.manage') && ['staff', 'Staff'], ['more', 'More'],
 ].filter(Boolean);
@@ -84,6 +84,7 @@ async function home() {
     showroom: async () => { const d = await api('GET', '/showroom'), c = s => d.cars.filter(x => x.status === s).length; return [n(c('for_sale'), 'car for sale', 'cars for sale'), `${c('reserved')} reserved${d.month ? `, ${d.month.sold} sold this month` : ''}`]; },
     offices: async () => { const d = await api('GET', '/offices'), l = d.open.filter(i => i.late).reduce((a, i) => a + i.total_cents - i.paid_cents, 0); cur = d.currency; return [l ? `${money(l)} late` : 'No late payments', `${new Set(d.leases.map(x => x.office)).size} of ${d.count} offices rented`, l]; },
     wash: async () => { const d = await api('GET', '/wash'), c = s => d.washes.filter(x => x.status === s).length; return [n(c('waiting'), 'car waiting', 'cars waiting'), `${c('washing')} being washed, ${c('done')} finished`]; },
+    energy: async () => { const d = await api('GET', '/energy'), on = d.chargers.filter(c => c.session).length, bad = d.chargers.filter(c => c.fault).length; return [n(d.chargers.filter(c => !c.session && !c.fault).length, 'charger free', 'chargers free'), `${on} charging, ${bad} broken`]; },
   };
   const list = await Promise.all(mine().map(async ([k, name]) => [k, name, ...await facts[k]()]));
   const m = can('money.view') ? await api('GET', '/money') : null, t = m && m.week.at(-1);
@@ -250,7 +251,7 @@ async function more() {
   };
 }
 const shared = { api, can, money, when, local, esc, frame, openSheet, onSubmit, run, done, show, sheet, root, setCur: c => cur = c };
-Object.assign(views, { showroom: Showroom(shared), offices: Offices(shared), wash: Wash(shared) });
+Object.assign(views, { showroom: Showroom(shared), offices: Offices(shared), wash: Wash(shared), energy: Energy(shared) });
 // Keep the board fresh while it is open, without interrupting a form.
 setInterval(() => { if (me && ['home', 'today'].includes(view) && !sheet.open && !document.hidden) { const y = scrollY; show(view).then(() => scrollTo(0, y)); } }, 60000);
 start();

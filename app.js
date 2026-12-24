@@ -229,6 +229,7 @@ const helpers = { need, unitOf, Fail, log, text, id };
 require('./showroom')(app, helpers);
 require('./wash')(app, helpers);
 require('./offices')(app, helpers);
+require('./energy')(app, helpers);
 
 // ---------- money, for every business the person can see ----------
 app.get('/api/money', need('money.view'), async (req, res) => {

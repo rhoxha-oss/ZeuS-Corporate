@@ -1,0 +1,50 @@
+// The airport location: its businesses and staff roles. Safe to edit and re-run with `npm run setup`.
+const location = { name: 'Airport Park & Go', timezone: 'Europe/Tirane', currency: 'EUR' };
+
+// [kind, name, live, capacity]
+const units = [
+  ['parking', 'Parking', true, 120],
+  ['offices', 'Rental offices', false, null],
+  ['energy', 'Solar and EV charging', false, null],
+  ['wash', 'Car wash', false, null],
+  ['shop', 'Tobacco shop', false, null],
+  ['showroom', 'Car showroom', false, null],
+  ['maintenance', 'Maintenance', false, null],
+];
+
+const P = { view: 'parking.view', gate: 'parking.gate', pay: 'parking.pay', setup: 'parking.setup', money: 'money.view', staff: 'staff.manage' };
+const all = Object.values(P);
+// [key, name, rank, unit kind, reports to, permissions]
+const roles = [
+  ['ceo', 'CEO', 0, null, null, all],
+  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money]],
+  ['hr_head', 'Head of HR', 10, null, 'ceo', [P.staff]],
+  ['location_manager', 'Location manager', 20, null, 'ceo', all],
+  ['parking_manager', 'Parking manager', 30, 'parking', 'location_manager', all],
+  ['parking_supervisor', 'Shift supervisor', 40, 'parking', 'parking_manager', [P.view, P.gate, P.pay]],
+  ['parking_cashier', 'Parking cashier', 50, 'parking', 'parking_supervisor', [P.view, P.gate, P.pay]],
+  ['gate_attendant', 'Gate attendant', 50, 'parking', 'parking_supervisor', [P.view, P.gate]],
+  ['shuttle_driver', 'Shuttle driver', 50, 'parking', 'parking_supervisor', [P.view]],
+  ['property_manager', 'Property manager', 30, 'offices', 'location_manager', [P.staff]],
+  ['billing_officer', 'Contracts and billing officer', 50, 'offices', 'property_manager', []],
+  ['energy_manager', 'Energy manager', 30, 'energy', 'location_manager', [P.staff]],
+  ['charger_technician', 'Charger technician', 50, 'energy', 'energy_manager', []],
+  ['charger_support', 'Customer support', 50, 'energy', 'energy_manager', []],
+  ['wash_supervisor', 'Car wash supervisor', 30, 'wash', 'location_manager', [P.staff]],
+  ['washer', 'Washer', 50, 'wash', 'wash_supervisor', []],
+  ['wash_cashier', 'Car wash cashier', 50, 'wash', 'wash_supervisor', []],
+  ['shop_manager', 'Shop manager', 30, 'shop', 'location_manager', [P.staff]],
+  ['shop_seller', 'Shop seller', 50, 'shop', 'shop_manager', []],
+  ['sales_manager', 'Sales manager', 30, 'showroom', 'location_manager', [P.staff]],
+  ['salesperson', 'Salesperson', 50, 'showroom', 'sales_manager', []],
+  ['paperwork_officer', 'Paperwork officer', 50, 'showroom', 'sales_manager', []],
+  ['maintenance_manager', 'Maintenance manager', 30, 'maintenance', 'location_manager', [P.staff]],
+  ['mechanic', 'Mechanic', 50, 'maintenance', 'maintenance_manager', []],
+  ['electrician', 'Electrician', 50, 'maintenance', 'maintenance_manager', []],
+  ['cleaner', 'Cleaner', 50, 'maintenance', 'maintenance_manager', []],
+];
+
+// Placeholder prices: [from this many days, cents per day]. Managers change them in the app.
+const rates = [[1, 1000], [4, 800], [8, 600]];
+
+module.exports = { location, units, roles, rates };

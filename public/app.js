@@ -1,0 +1,228 @@
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const root = $('#app'), sheet = $('#sheet');
+let me = null, view = 'today', cur = 'EUR', rates = [], carTab = 'parked', carQ = '';
+
+const api = window.DEMO?.api || (async (method, path, body) => {
+  let r;
+  try { r = await fetch('/api' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) }); }
+  catch { throw new Error('No connection. Check your internet and try again.'); }
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== '/login' && me) { me = null; sheet.close(); login('You were logged out. Please log in again.'); }
+  if (!r.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+  return data;
+});
+const can = p => me.perms.includes(p);
+const money = c => new Intl.NumberFormat('en-GB', { style: 'currency', currency: cur, minimumFractionDigits: c % 100 ? 2 : 0 }).format(c / 100);
+const when = d => { const x = new Date(d), today = new Date().toDateString() === x.toDateString();
+  const t = x.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return today ? `today ${t}` : `${x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${t}`; };
+const local = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+let tt; const toast = m => { $('#toast').textContent = m; clearTimeout(tt); tt = setTimeout(() => $('#toast').textContent = '', 3500); };
+
+// Runs a form or button once at a time and shows any problem next to it.
+async function run(el, fn) {
+  const err = el.querySelector('.err'), btns = el.querySelectorAll('button');
+  err.textContent = ''; btns.forEach(b => b.disabled = true);
+  try { await fn(); } catch (e) { err.textContent = e.message; } finally { btns.forEach(b => b.disabled = false); }
+}
+const onSubmit = (form, fn) => form.addEventListener('submit', e => { e.preventDefault(); run(form, () => fn(Object.fromEntries(new FormData(form)))); });
+
+// ---------- login ----------
+function login(msg = '') {
+  if (window.DEMO) return window.DEMO.login(root, start);
+  root.innerHTML = `<div class="login"><div class="wrap"><div class="head"><div class="p">P</div><h1>Park &amp; Go<br>staff app</h1></div>
+    <form id="login"><label>Phone number<input id="phone" name="phone" type="tel" autocomplete="username" placeholder="+355 69 123 4567" required></label>
+    <label>Password<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+    <p class="err" role="alert">${esc(msg)}</p><button class="dark">Log in</button></form></div></div>`;
+  onSubmit($('#login'), async d => { await api('POST', '/login', d); await start(); });
+}
+function firstPassword() {
+  root.innerHTML = `<div class="login"><div class="wrap"><div class="head"><div class="p">P</div><h1>Choose your own password</h1></div>
+    <form id="pw"><label>Password you were given<input id="current" name="current" type="password" autocomplete="current-password" required></label>
+    <label>New password (8 characters or more)<input id="next" name="next" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p class="err" role="alert"></p><button class="dark">Save password</button></form></div></div>`;
+  onSubmit($('#pw'), async d => { await api('POST', '/password', d); await start(); });
+}
+async function start() {
+  try { me = await api('GET', '/me'); } catch { me = null; return login(); }
+  if (me.must_change) return firstPassword();
+  await show(tabs()[0][0]);
+}
+
+// ---------- frame ----------
+const tabs = () => [
+  can('parking.view') && ['today', 'Today'], can('parking.view') && ['cars', 'Cars'],
+  can('money.view') && ['money', 'Money'], can('staff.manage') && ['staff', 'Staff'], ['more', 'More'],
+].filter(Boolean);
+const views = { today, cars, money: moneyView, staff, more };
+let turn = 0;
+function frame(sign, body) {
+  root.innerHTML = `<header class="sign"><div class="wrap"><div class="bar"><span>${esc(me.name)}, ${esc(me.role)}</span><button id="out">${window.DEMO ? 'Change role' : 'Log out'}</button></div>${sign}</div></header>
+    <main class="wrap">${body}</main>
+    <nav aria-label="Main"><div class="wrap">${tabs().map(([k, n]) => `<button data-view="${k}" ${k === view ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</div></nav>`;
+  $('#out').onclick = async () => { await api('POST', '/logout').catch(() => {}); me = null; login(); };
+  root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
+}
+async function show(v) {
+  view = v; const t = ++turn;
+  try { const draw = await views[v](); if (t === turn && me) { draw(); scrollTo(0, 0); } }
+  catch (e) { if (me && t === turn) { frame('<h1>Could not load</h1>', `<p class="empty">${esc(e.message)}</p><button id="again">Try again</button>`); $('#again').onclick = () => show(v); } }
+}
+
+// ---------- parking ----------
+let shown = {};
+const stayRow = (s, right) => { shown[s.id] = s; return `<button class="row" data-stay="${Number(s.id)}"><span class="plate" style="flex:none">${esc(s.plate)}</span>
+  <span><b>${esc(s.customer_name || 'No name')}</b><small>${s.space ? `Space ${esc(s.space)}` : esc(s.customer_phone)}</small></span><em>${right}</em></button>`; };
+const late = s => s.status === 'parked' && new Date(s.planned_to) < new Date();
+const leaves = s => `<span class="${late(s) ? 'late' : ''}">${late(s) ? 'Late, due' : 'Leaves'}<br>${esc(when(s.planned_to))}</span>`;
+const arrives = s => `Arrives<br>${esc(when(s.planned_from))}`;
+const bindStays = () => root.querySelectorAll('[data-stay]').forEach(b => b.onclick = () => openStay(shown[b.dataset.stay]));
+
+async function today() {
+  const p = await api('GET', '/parking'); cur = p.currency; rates = p.rates;
+  const bySpace = new Map(p.parked.map(x => [x.space, x])), lateN = p.parked.filter(x => x.overdue).length, free = p.capacity - p.parked.length;
+  return () => {
+    frame(`<div class="head"><div class="p">P</div><h1>${free} ${free === 1 ? 'space' : 'spaces'} free</h1></div>
+      <div class="bays" role="img" aria-label="${p.parked.length} of ${p.capacity} spaces taken">${Array.from({ length: p.capacity }, (_, i) => { const x = bySpace.get(i + 1); return `<i class="${x ? x.overdue ? 'on late' : 'on' : ''}"></i>`; }).join('')}</div>
+      <div class="key"><span>${p.parked.length} parked</span><span>${lateN} late, in red</span>${p.income_today === undefined ? '' : `<span>${money(p.income_today)} taken today</span>`}</div>`,
+      `${can('parking.gate') ? '<div class="acts pair" style="margin:0 0 28px"><button class="go" id="gate">Car at the gate</button><button id="book">New booking</button></div>' : ''}
+      <section><h2>Leaving today (${p.leaving.length})</h2>${p.leaving.map(s => stayRow(s, leaves(s))).join('') || '<p class="empty">No more cars leave today.</p>'}</section>
+      <section><h2>Arriving today (${p.arriving.length})</h2>${p.arriving.map(s => stayRow(s, arrives(s))).join('') || '<p class="empty">No more bookings arrive today.</p>'}</section>`);
+    bindStays();
+    if ($('#gate')) { $('#gate').onclick = () => addCar(true); $('#book').onclick = () => addCar(false); }
+  };
+}
+async function cars() {
+  const p = await api('GET', '/parking'); cur = p.currency; rates = p.rates;
+  return () => {
+    frame('<h1>Cars</h1>', `<input id="q" type="search" aria-label="Search plate or name" placeholder="Search plate or name" value="${esc(carQ)}">
+      <div class="seg">${[['parked', 'Parked'], ['booked', 'Booked'], ['left', 'Left'], ['cancelled', 'Cancelled']].map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === carTab}">${n}</button>`).join('')}</div><div id="list"></div>`);
+    let n = 0;
+    const load = async () => {
+      const mine = ++n;
+      try {
+        const list = await api('GET', `/stays?status=${carTab}&q=${encodeURIComponent(carQ)}`);
+        if (mine !== n || !$('#list')) return;
+        const right = { parked: leaves, booked: arrives, left: s => `Left<br>${esc(when(s.left_at))}`, cancelled: () => 'Cancelled' }[carTab];
+        $('#list').innerHTML = list.map(s => stayRow(s, right(s))).join('') || `<p class="empty">No ${carTab} cars${carQ ? ' match your search' : ''}.</p>`;
+        bindStays();
+      } catch (e) { if (mine === n && $('#list')) $('#list').innerHTML = `<p class="empty">${esc(e.message)}</p>`; }
+    };
+    let w; $('#q').oninput = e => { carQ = e.target.value; clearTimeout(w); w = setTimeout(load, 250); };
+    root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { carTab = b.dataset.tab; root.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b)); load(); });
+    load();
+  };
+}
+function openSheet(html) { sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); sheet.querySelector('.close')?.addEventListener('click', () => sheet.close()); }
+const done = async msg => { sheet.close(); toast(msg); await show(view); };
+
+function addCar(now) {
+  const from = new Date(); from.setMinutes(0, 0, 0); if (!now) from.setDate(from.getDate() + 1);
+  const to = new Date(from); to.setDate(to.getDate() + 3);
+  openSheet(`<form id="add"><h2 id="sheet-title">${now ? 'Car at the gate' : 'New booking'}</h2>
+    <label>Plate number<input id="plate" name="plate" autocapitalize="characters" autocomplete="off" required></label>
+    <div class="two"><label>Name<input id="cname" name="name" autocomplete="off"></label><label>Phone<input id="cphone" name="phone" type="tel" autocomplete="off"></label></div>
+    <div class="two">${now ? '' : `<label>Arrives<input id="from" name="from" type="datetime-local" value="${local(from)}" required></label>`}
+    <label>Leaves<input id="to" name="to" type="datetime-local" value="${local(to)}" required></label></div>
+    <p id="quote"></p><p class="err" role="alert"></p>
+    <div class="acts pair" style="margin:0"><button class="go">${now ? 'Park this car' : 'Save booking'}</button><button type="button" class="close">Close</button></div></form>`);
+  const f = $('#add'), quote = () => {
+    const a = now ? new Date() : new Date(f.from.value), b = new Date(f.to.value);
+    if (!(b > a)) return $('#quote').textContent = '';
+    const q = Rules.price(rates, a, b); $('#quote').textContent = `About ${money(q.cents)} for ${q.days} ${q.days === 1 ? 'day' : 'days'}, paid when leaving`;
+  };
+  f.addEventListener('input', quote); quote();
+  onSubmit(f, async d => {
+    const s = await api('POST', '/stays', { plate: d.plate, name: d.name, phone: d.phone, arrive_now: now, from: now ? undefined : new Date(d.from).toISOString(), to: new Date(d.to).toISOString() });
+    await done(now ? `${s.plate} goes to space ${s.space}` : `${s.plate} is booked`);
+  });
+}
+function openStay(s) {
+  const q = s.status === 'parked' && Rules.price(rates, s.arrived_at, new Date());
+  const facts = [['Name', s.customer_name], ['Phone', s.customer_phone], ['Space', s.status === 'parked' && s.space], ['Arrived', s.arrived_at && when(s.arrived_at)],
+    [s.status === 'booked' && 'Arrives', when(s.planned_from)], [s.status !== 'left' && 'Leaves', when(s.planned_to)], ['Left', s.left_at && when(s.left_at)]].filter(x => x[0] && x[1]);
+  openSheet(`<h2 id="sheet-title"><span class="plate">${esc(s.plate)}</span></h2><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    ${q ? `<p style="margin-top:18px">To pay now, ${q.days} ${q.days === 1 ? 'day' : 'days'}</p><p class="big">${money(q.cents)}</p>` : ''}<p class="err" role="alert"></p>
+    ${q && can('parking.pay') ? '<div class="acts pair"><button class="go" data-pay="cash">Paid cash, car leaves</button><button class="go" data-pay="card">Paid card, car leaves</button></div>' : ''}
+    ${q && !can('parking.pay') ? '<p class="dim">Send the driver to the cashier to pay.</p>' : ''}
+    <div class="acts">${s.status === 'booked' && can('parking.gate') ? '<button class="go" id="arrive">Car has arrived</button><button class="no" id="cancel">Cancel this booking</button>' : ''}<button class="close">Close</button></div>`);
+  sheet.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => run(sheet, async () => {
+    try { await api('POST', `/stays/${s.id}/leave`, { method: b.dataset.pay, expected: q.cents }); }
+    catch (e) {
+      if (/price has changed/.test(e.message)) { rates = (await api('GET', '/parking')).rates; openStay(s); sheet.querySelector('.err').textContent = e.message; return; }
+      throw e;
+    }
+    await done(`${s.plate} paid ${money(q.cents)} by ${b.dataset.pay}`);
+  }));
+  if ($('#arrive')) {
+    $('#arrive').onclick = () => run(sheet, async () => { const r = await api('POST', `/stays/${s.id}/arrive`); await done(`${r.plate} goes to space ${r.space}`); });
+    $('#cancel').onclick = e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to cancel it'; return; }
+      run(sheet, async () => { await api('POST', `/stays/${s.id}/cancel`); await done(`${s.plate} booking cancelled`); }); };
+  }
+}
+
+// ---------- money ----------
+async function moneyView() {
+  const m = await api('GET', '/money'); cur = m.currency;
+  const sum = d => d.cash + d.card, max = Math.max(1, ...m.week.map(sum)), total = m.week.reduce((a, d) => a + sum(d), 0);
+  const label = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return () => frame(`<h1>${money(total)} in 7 days</h1><p style="margin-top:8px;font-weight:600">Parking payments</p>`, `<section><h2>Each day</h2>
+    ${m.week.map(d => `<div class="day"><span>${esc(label(d.day))}</span><div><i style="width:${d.cash / max * 100}%"></i><i style="width:${d.card / max * 100}%"></i></div><b>${money(sum(d))}</b></div>`).join('')}
+    <div class="key"><span class="swatch">Cash</span><span class="swatch card">Card</span></div></section>
+    <section><h2>Taken today, by person</h2>${m.people.map(x => `<div class="row"><span><b>${esc(x.name)}</b><small>Card ${money(x.card)}</small></span><em>${money(x.cash)} cash to hand in</em></div>`).join('') || '<p class="empty">No payments yet today.</p>'}</section>`);
+}
+
+// ---------- staff ----------
+async function staff() {
+  const [list, roles] = await Promise.all([api('GET', '/staff'), api('GET', '/roles')]);
+  const n = list.filter(s => s.active).length;
+  const groups = Map.groupBy ? Map.groupBy(list, s => s.unit || 'Management') : list.reduce((m, s) => m.set(s.unit || 'Management', [...(m.get(s.unit || 'Management') || []), s]), new Map());
+  return () => {
+    frame(`<h1>${n} ${n === 1 ? 'person' : 'people'}</h1><p style="margin-top:8px;font-weight:600">Staff below you</p>`, `${roles.length ? '<button class="go" id="new" style="margin-bottom:24px">Add a person</button>' : ''}
+      ${[...groups].map(([g, l]) => `<section><h2>${esc(g)}</h2>${l.map(s => `<button class="row" data-staff="${Number(s.id)}"><span><b>${esc(s.name)}</b><small>${esc(s.role)}</small></span><em class="dim">${s.active ? esc(s.phone) : 'Switched off'}</em></button>`).join('')}</section>`).join('') || '<p class="empty">Add your first person. They log in with their phone number.</p>'}`);
+    if ($('#new')) $('#new').onclick = () => {
+      const kinds = [...new Set(roles.map(r => r.unit_kind || ''))], names = { '': 'Management', parking: 'Parking', offices: 'Rental offices', energy: 'Solar and EV charging', wash: 'Car wash', shop: 'Tobacco shop', showroom: 'Car showroom', maintenance: 'Maintenance' };
+      openSheet(`<form id="person"><h2 id="sheet-title">Add a person</h2><label>Name<input id="sname" name="name" autocomplete="off" required></label>
+        <label>Phone, with country code<input id="sphone" name="phone" type="tel" autocomplete="off" placeholder="+355 69 123 4567" required></label>
+        <label>Role<select id="srole" name="role">${kinds.map(k => `<optgroup label="${esc(names[k] || k)}">${roles.filter(r => (r.unit_kind || '') === k).map(r => `<option value="${esc(r.key)}">${esc(r.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+        ${window.DEMO ? '' : '<label>First password (they change it when they log in)<input id="spass" name="password" autocomplete="off" minlength="8" required></label>'}
+        <p class="err" role="alert"></p><div class="acts pair" style="margin:0"><button class="go">Add person</button><button type="button" class="close">Close</button></div></form>`);
+      onSubmit($('#person'), async d => { await api('POST', '/staff', d); await done(`${d.name} can now log in`); });
+    };
+    root.querySelectorAll('[data-staff]').forEach(b => b.onclick = () => {
+      const s = list.find(x => x.id === Number(b.dataset.staff));
+      openSheet(`<form id="edit"><h2 id="sheet-title">${esc(s.name)}</h2><p>${esc(s.role)}, ${esc(s.phone)}</p>
+        ${window.DEMO ? '' : '<label>Give a new password<input id="npass" name="password" autocomplete="off" minlength="8" required></label><button class="go">Save new password</button>'}
+        <p class="err" role="alert"></p><button type="button" id="flip" class="${s.active ? 'no' : ''}">${s.active ? 'Switch off access' : 'Switch access back on'}</button><button type="button" class="close">Close</button></form>`);
+      onSubmit($('#edit'), async d => { await api('PATCH', '/staff/' + s.id, { password: d.password }); await done(`New password saved for ${s.name}`); });
+      $('#flip').onclick = () => run($('#edit'), async () => { await api('PATCH', '/staff/' + s.id, { active: !s.active }); await done(s.active ? `${s.name} can no longer log in` : `${s.name} can log in again`); });
+    });
+  };
+}
+
+// ---------- more ----------
+async function more() {
+  const units = await api('GET', '/units'), p = can('parking.setup') ? await api('GET', '/parking') : null; if (p) cur = p.currency;
+  return () => {
+    const tier = r => `<div class="tier"><label>From day<input class="d" type="number" inputmode="numeric" min="1" max="366" value="${r ? Number(r.min_days) : ''}" required></label><label>${esc(cur)} per day<input class="c" type="number" inputmode="decimal" min="0" step="0.01" value="${r ? r.day_cents / 100 : ''}" required></label><button type="button" aria-label="Remove this price">×</button></div>`;
+    frame(`<h1>${esc(units[0]?.location || 'Park & Go')}</h1>`, `<section><h2>Businesses</h2>${units.map(u => `<div class="row"><span><b>${esc(u.name)}</b><small>${Number(u.staff)} staff</small></span><em class="${u.live ? '' : 'dim'}">${u.live ? 'Working now' : 'Screens come next'}</em></div>`).join('')}</section>
+      ${p ? `<section><h2>Parking spaces and prices</h2><form id="setup"><label>Number of spaces<input id="cap" type="number" inputmode="numeric" min="1" max="5000" value="${Number(p.capacity)}" required></label>
+        <div><div id="tiers">${p.rates.map(tier).join('')}</div><button type="button" id="plus">Add a price</button></div><p class="err" role="alert"></p><button class="go">Save spaces and prices</button></form></section>` : ''}
+      ${window.DEMO ? '' : `<section><h2>Your password</h2><form id="pw"><label>Current password<input id="current" name="current" type="password" autocomplete="current-password" required></label><label>New password (8 characters or more)<input id="next" name="next" type="password" autocomplete="new-password" minlength="8" required></label><p class="err" role="alert"></p><button>Change password</button></form></section>`}`);
+    if (p) {
+      $('#plus').onclick = () => $('#tiers').insertAdjacentHTML('beforeend', tier());
+      $('#tiers').onclick = e => { if (e.target.closest('button')) e.target.closest('.tier').remove(); };
+      onSubmit($('#setup'), async () => {
+        await api('PUT', '/parking', { capacity: Number($('#cap').value), rates: [...document.querySelectorAll('.tier')].map(t => ({ min_days: Number(t.querySelector('.d').value), day_cents: Math.round(Number(t.querySelector('.c').value) * 100) })) });
+        toast('Spaces and prices saved');
+      });
+    }
+    if ($('#pw')) onSubmit($('#pw'), async d => { await api('POST', '/password', d); $('#pw').reset(); toast('Password changed'); });
+  };
+}
+// Keep the board fresh while it is open, without interrupting a form.
+setInterval(() => { if (me && view === 'today' && !sheet.open && !document.hidden) { const y = scrollY; show('today').then(() => scrollTo(0, y)); } }, 60000);
+start();
+}

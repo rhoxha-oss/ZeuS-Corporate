@@ -1,0 +1,51 @@
+const { Pool } = require('pg');
+const crypto = require('node:crypto');
+const { promisify } = require('node:util');
+const fs = require('node:fs');
+const path = require('node:path');
+const S = require('./structure');
+const scrypt = promisify(crypto.scrypt);
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL || 'postgres://localhost/business_app' });
+
+async function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  return salt.toString('hex') + ':' + (await scrypt(pw, salt, 32)).toString('hex');
+}
+async function checkPassword(pw, stored) {
+  const [salt, hash] = stored.split(':');
+  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), await scrypt(pw, Buffer.from(salt, 'hex'), 32));
+}
+async function tx(fn) {
+  const c = await pool.connect();
+  try {
+    await c.query('begin');
+    const r = await fn(c);
+    await c.query('commit');
+    return r;
+  } catch (e) {
+    await c.query('rollback');
+    throw e;
+  } finally { c.release(); }
+}
+
+// Creates tables, businesses and roles. Never overwrites capacity or prices already set in the app.
+async function setup() {
+  await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+  await tx(async c => {
+    const L = S.location;
+    await c.query('insert into locations(name,timezone,currency) values($1,$2,$3) on conflict do nothing', [L.name, L.timezone, L.currency]);
+    const loc = (await c.query('select id from locations where name=$1', [L.name])).rows[0].id;
+    for (const [kind, name, live, cap] of S.units)
+      await c.query(`insert into units(location_id,kind,name,live,capacity) values($1,$2,$3,$4,$5)
+        on conflict (location_id,name) do update set live=excluded.live`, [loc, kind, name, live, cap]);
+    for (const r of S.roles)
+      await c.query(`insert into roles(key,name,rank,unit_kind,reports_to,perms) values($1,$2,$3,$4,$5,$6)
+        on conflict (key) do update set name=excluded.name, rank=excluded.rank, unit_kind=excluded.unit_kind,
+        reports_to=excluded.reports_to, perms=excluded.perms`, r);
+    const park = (await c.query(`select id from units where location_id=$1 and kind='parking'`, [loc])).rows[0].id;
+    if (!(await c.query('select 1 from parking_rates where unit_id=$1', [park])).rowCount)
+      for (const [d, p] of S.rates) await c.query('insert into parking_rates values($1,$2,$3)', [park, d, p]);
+  });
+}
+module.exports = { pool, tx, setup, hashPassword, checkPassword };

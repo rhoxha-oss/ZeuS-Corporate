@@ -7,7 +7,7 @@ const units = [
   ['offices', 'Rental offices', true, 12],
   ['energy', 'Solar and EV charging', true, null],
   ['wash', 'Car wash', true, null],
-  ['shop', 'Tobacco shop', false, null],
+  ['shop', 'Tobacco shop', true, null],
   ['showroom', 'Car showroom', true, null],
   ['maintenance', 'Maintenance', false, null],
 ];
@@ -17,13 +17,14 @@ const C = { view: 'showroom.view', sell: 'showroom.sell', papers: 'showroom.pape
 const O = { view: 'offices.view', pay: 'offices.pay', manage: 'offices.manage' };
 const W = { view: 'wash.view', work: 'wash.work', pay: 'wash.pay', manage: 'wash.manage' };
 const E = { view: 'energy.view', serve: 'energy.serve', fix: 'energy.fix', manage: 'energy.manage' };
+const S = { view: 'shop.view', sell: 'shop.sell', cost: 'shop.cost', manage: 'shop.manage' };
 const parkingAll = Object.values(P);
 const showroomAll = [...Object.values(C), P.money, P.staff];
-const all = [...new Set([...parkingAll, ...showroomAll, ...Object.values(O), ...Object.values(W), ...Object.values(E)])];
+const all = [...new Set([...parkingAll, ...showroomAll, ...Object.values(O), ...Object.values(W), ...Object.values(E), ...Object.values(S)])];
 // [key, name, rank, unit kind, reports to, permissions]
 const roles = [
   ['ceo', 'CEO', 0, null, null, all],
-  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money, C.view, C.cost, O.view, O.pay, W.view, E.view]],
+  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money, C.view, C.cost, O.view, O.pay, W.view, E.view, S.view, S.cost]],
   ['hr_head', 'Head of HR', 10, null, 'ceo', [P.staff]],
   ['location_manager', 'Location manager', 20, null, 'ceo', all],
   ['parking_manager', 'Parking manager', 30, 'parking', 'location_manager', parkingAll],
@@ -39,8 +40,8 @@ const roles = [
   ['wash_supervisor', 'Car wash supervisor', 30, 'wash', 'location_manager', [...Object.values(W), P.money, P.staff]],
   ['washer', 'Washer', 50, 'wash', 'wash_supervisor', [W.view, W.work]],
   ['wash_cashier', 'Car wash cashier', 50, 'wash', 'wash_supervisor', [W.view, W.pay]],
-  ['shop_manager', 'Shop manager', 30, 'shop', 'location_manager', [P.staff]],
-  ['shop_seller', 'Shop seller', 50, 'shop', 'shop_manager', []],
+  ['shop_manager', 'Shop manager', 30, 'shop', 'location_manager', [...Object.values(S), P.money, P.staff]],
+  ['shop_seller', 'Shop seller', 50, 'shop', 'shop_manager', [S.view, S.sell]],
   ['sales_manager', 'Sales manager', 30, 'showroom', 'location_manager', showroomAll],
   ['salesperson', 'Salesperson', 50, 'showroom', 'sales_manager', [C.view, C.sell]],
   ['paperwork_officer', 'Paperwork officer', 50, 'showroom', 'sales_manager', [C.view, C.papers]],

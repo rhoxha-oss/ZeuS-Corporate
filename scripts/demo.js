@@ -27,10 +27,10 @@ db.cars = [['Volkswagen', 'Golf', 2019, 92000, 'Diesel', 'Hatchback', 'Blue', 14
   .forEach(([id, customer, price, paid, papers]) => { db.cars[id - 1].sale = { id, customer, phone: '+1 555 012' + id, price_cents: price * 100, paid_cents: paid * 100, papers, seller: 'Blerta (sample)' }; });
 [[-3, 2000, 'card'], [-2, 14200, 'bank'], [-1, 16700, 'bank']].forEach(([d, n, m]) => db.pays.push({ day: new Date(t + d * DAY).toDateString(), by: 'Blerta (sample)', cash: 0, card: 0, bank: 0, [m]: n * 100, unit: 'showroom' }));
 db.drives = [{ id: 1, car_id: 3, at: at(.08), name: 'Sofia Costa', phone: '+1 555 0131' }, { id: 2, car_id: 1, at: at(1.1), name: 'John Miller', phone: '+1 555 0132' }];
-const U = [['parking', 'Parking', true], ['offices', 'Rental offices', true], ['energy', 'Solar and EV charging', true], ['wash', 'Car wash', true], ['shop', 'Tobacco shop'], ['showroom', 'Car showroom', true], ['maintenance', 'Maintenance']];
+const U = [['parking', 'Parking', true], ['offices', 'Rental offices', true], ['energy', 'Solar and EV charging', true], ['wash', 'Car wash', true], ['shop', 'Tobacco shop', true], ['showroom', 'Car showroom', true], ['maintenance', 'Maintenance']];
 const ROLES = /*ROLES*/[];
 const role = k => ROLES.find(r => r.key === k);
-[['Sample manager', 'location_manager'], ['Genti (sample)', 'parking_manager'], ['Arta (sample)', 'parking_cashier'], ['Ilir (sample)', 'gate_attendant'], ['Dea (sample)', 'sales_manager'], ['Blerta (sample)', 'salesperson'], ['Andi (sample)', 'paperwork_officer'], ['Vera (sample)', 'property_manager'], ['Mira (sample)', 'wash_supervisor'], ['Rea (sample)', 'energy_manager'], ['Eva (sample)', 'charger_support'], ['Taulant (sample)', 'charger_technician'], ['Lira (sample)', 'wash_cashier'], ['Besnik (sample)', 'washer'], ['Sokol (sample)', 'electrician']]
+[['Sample manager', 'location_manager'], ['Genti (sample)', 'parking_manager'], ['Arta (sample)', 'parking_cashier'], ['Ilir (sample)', 'gate_attendant'], ['Dea (sample)', 'sales_manager'], ['Blerta (sample)', 'salesperson'], ['Andi (sample)', 'paperwork_officer'], ['Vera (sample)', 'property_manager'], ['Mira (sample)', 'wash_supervisor'], ['Lori (sample)', 'shop_manager'], ['Dona (sample)', 'shop_seller'], ['Rea (sample)', 'energy_manager'], ['Eva (sample)', 'charger_support'], ['Taulant (sample)', 'charger_technician'], ['Lira (sample)', 'wash_cashier'], ['Besnik (sample)', 'washer'], ['Sokol (sample)', 'electrician']]
   .forEach(([name, r], i) => db.staff.push({ id: i + 1, name, phone: '+1 555 010' + i, role_key: r, active: true }));
 let who = null;
 const fail = m => { throw new Error(m); };
@@ -41,7 +41,7 @@ const seen = r => r.rank > role(who).rank && (!myKind() || r.unit_kind === myKin
 const full = s => ({ ...s, role: role(s.role_key).name, rank: role(s.role_key).rank, unit: U.find(u => u[0] === role(s.role_key).unit_kind)?.[1] || null });
 const parked = () => db.stays.filter(s => s.status === 'parked');
 const free = () => { for (let i = 1; i <= db.capacity; i++) if (!parked().some(s => s.space === i)) return i; fail('The car park is full.'); };
-const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)', energy_manager: 'Rea (sample)', charger_support: 'Eva (sample)', charger_technician: 'Taulant (sample)' };
+const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)', energy_manager: 'Rea (sample)', charger_support: 'Eva (sample)', charger_technician: 'Taulant (sample)', shop_manager: 'Lori (sample)', shop_seller: 'Dona (sample)' };
 async function api(method, url, b = {}) {
   const [p, qs] = url.split('?'), q = new URLSearchParams(qs), m = p.match(/^\/(stays|staff)\/(\d+)(?:\/(\w+))?$/), now = new Date();
   if (p === '/me') { if (!who) fail('Please log in.'); const r = role(who); return { name: ME[who], role: r.name, rank: r.rank, perms: r.perms }; }
@@ -76,6 +76,7 @@ async function api(method, url, b = {}) {
   const sr = p.match(/^\/(showroom|cars|sales|drives)(?:\/(\d+))?(?:\/(\w+))?(?:\/(\d+))?$/);
   if (/^\/(wash|washes|offices|invoices|tenants|leases)(\/|$)/.test(p)) return rentals(method, p, q, b);
   if (/^\/(energy|chargers|charges)(\/|$)/.test(p)) return energy(method, p, b);
+  if (/^\/shop(\/|$)/.test(p)) return shop(method, p, b);
   if (sr) return showroom(method, sr, b);
   has('staff.manage');
   if (p === '/roles') return ROLES.filter(seen);
@@ -194,6 +195,29 @@ function energy(method, p, b) {
   if (act === 'fixed') { has('energy.fix'); c.faults.unshift({ note: c.fault, fixed_at: new Date().toISOString(), fix_note: b.note, fixed_by: ME[who] }); c.fault = null; return {}; }
   has('energy.manage'); if (c) { Object.assign(c, { kind: b.kind, kw: b.kw, active: b.active }); return {}; }
   const n = db.chargers.length + 1; db.chargers.push({ id: n, number: n, kind: b.kind, kw: b.kw, active: true, fault: null, reported_at: null, faults: [] }); return { number: n };
+}
+let pid = 0, tid = 0;
+db.goods = [['Sample Red', 'Cigarettes', 420, 340, 46, 1], ['Sample Blue', 'Cigarettes', 420, 340, 38, 1], ['Sample Gold', 'Cigarettes', 480, 390, 8, 1], ['Sample Menthol', 'Cigarettes', 450, 365, 27, 1], ['Slim White', 'Cigarettes', 460, 370, 52, 1], ['Classic 100s', 'Cigarettes', 500, 405, 31, 1], ['Rolling tobacco 30 g', 'Tobacco', 780, 610, 19, 1], ['Pipe tobacco 50 g', 'Tobacco', 1250, 960, 6, 1], ['Small cigars, 10', 'Tobacco', 890, 680, 14, 1], ['Gas lighter', 'Lighters and papers', 150, 60, 64, 1], ['Rolling papers', 'Lighters and papers', 100, 35, 71, 1], ['Filters, 120', 'Lighters and papers', 120, 50, 40, 1], ['Water 0.5 l', 'Drinks', 100, 35, 58, 0], ['Cola 0.33 l', 'Drinks', 150, 70, 0, 0], ['Chewing gum', 'Drinks', 120, 60, 33, 0]]
+  .map(([name, category, price_cents, cost_cents, stock, adult]) => ({ id: ++pid, name, category, barcode: '20000000' + (10 + pid), price_cents, cost_cents, stock, low_at: 10, adult: !!adult, active: true, moves: [{ qty: stock, kind: 'delivery', note: 'Sample supplier', at: at(-2), name: 'Lori (sample)' }] }));
+db.tickets = []; db.closes = [{ staff: 'shop_seller', name: 'Dona (sample)', at: at(-1), expected_cents: 21450, counted_cents: 21450, note: '' }, { staff: 'shop_seller', name: 'Dona (sample)', at: at(-2), expected_cents: 18720, counted_cents: 18520, note: 'Gave wrong change' }]; db.suppliers = ['Sample supplier'];
+const ticket = (items, method, seller, cash) => { const total = items.reduce((a, x) => a + x.qty * x.g.price_cents, 0); const s = { id: ++tid, sold_at: new Date().toISOString(), total_cents: total, method, cancelled: false, seller, cash, lines: items, items: items.map(x => `${x.qty} x ${x.g.name}`).join(', ') }; db.tickets.unshift(s); db.pays.push({ day: new Date().toDateString(), by: seller, cash: 0, card: 0, bank: 0, [method]: total, unit: 'shop' }); return s; };
+[[[0, 2], [9, 1]], [[4, 1]], [[6, 1], [10, 2]], [[12, 2], [14, 1]], [[1, 3]]].forEach((l, i) => ticket(l.map(([n, qty]) => ({ g: db.goods[n], qty })), i % 2 ? 'card' : 'cash', 'Dona (sample)', 'shop_seller'));
+[[-5, 190, 80], [-4, 215, 95], [-3, 170, 120], [-2, 187, 110], [-1, 214, 90]].forEach(([d, c, k]) => db.pays.push({ day: new Date(t + d * DAY).toDateString(), by: 'Dona (sample)', cash: c * 100, card: k * 100, bank: 0, unit: 'shop' }));
+function shop(method, p, b) {
+  has('shop.view'); const [, kind, id, act] = p.match(/^\/shop(?:\/(\w+))?(?:\/(\d+))?(?:\/(\w+))?$/), perms = role(who).perms, costs = perms.includes('shop.cost'), g = db.goods.find(x => x.id == id);
+  const mv = (x, qty, k, note = '') => { x.stock += qty; x.moves.unshift({ qty, kind: k, note, at: new Date().toISOString(), name: ME[who] }); };
+  if (!kind) return { currency: 'EUR', products: db.goods.filter(x => x.active).map(({ moves, cost_cents, ...x }) => ({ ...x, ...(costs ? { cost_cents } : {}) })).sort((x, y) => x.category === y.category ? 0 : x.category < y.category ? -1 : 1), sales: db.tickets.map(({ lines, ...s }) => ({ ...s })), closes: db.closes.filter(c => costs || c.staff === who).slice(0, 10), suppliers: db.suppliers,
+    month_profit: costs ? 84250 + db.tickets.filter(s => !s.cancelled).reduce((a, s) => a + s.lines.reduce((n, x) => n + x.qty * (x.g.price_cents - x.g.cost_cents), 0), 0) : undefined };
+  if (kind === 'sales' && !id) { has('shop.sell'); const l = b.items.map(x => ({ g: db.goods.find(y => y.id === x.id), qty: x.qty })); l.forEach(x => { if (x.g.stock < x.qty) fail(`Only ${x.g.stock} of ${x.g.name} in stock. If you have more, ask your manager to correct it.`); }); l.forEach(x => mv(x.g, -x.qty, 'sale')); return ticket(l, b.method, ME[who], who); }
+  if (kind === 'close') { has('shop.sell'); const l = db.tickets.filter(s => s.cash === who && !s.counted); if (!l.length) fail('You have no sales since your last cash count.'); l.forEach(s => s.counted = true); const c = { staff: who, name: ME[who], at: new Date().toISOString(), note: b.note, counted_cents: b.counted_cents, expected_cents: l.filter(s => s.method === 'cash' && !s.cancelled).reduce((a, s) => a + s.total_cents, 0) }; db.closes.unshift(c); return { ...c }; }
+  has('shop.manage');
+  if (kind === 'sales') { const s = db.tickets.find(x => x.id == id); s.cancelled = true; s.lines.forEach(x => mv(x.g, x.qty, 'return')); db.pays.push({ day: new Date().toDateString(), by: ME[who], cash: 0, card: 0, bank: 0, [s.method]: -s.total_cents, unit: 'shop' }); return {}; }
+  if (kind === 'deliveries') { if (!b.items.length) fail('Add at least one product.'); if (new Set(b.items.map(x => x.id)).size < b.items.length) fail('A product is on the list twice.'); if (!db.suppliers.includes(b.supplier)) db.suppliers.push(b.supplier); b.items.forEach(x => { const y = db.goods.find(z => z.id === x.id); y.cost_cents = Math.round((y.stock * y.cost_cents + x.qty * x.cost_cents) / (y.stock + x.qty)); mv(y, x.qty, 'delivery', b.supplier); }); return {}; }
+  if (act === 'moves') return g.moves.slice(0, 15).map(x => ({ ...x }));
+  if (act === 'count') { if (b.stock !== g.stock) mv(g, b.stock - g.stock, 'count', b.note); return {}; }
+  if (!(b.price_cents > 0)) fail('Check the price.'); if (db.goods.some(x => x !== g && x.active && (x.name.toLowerCase() === b.name.toLowerCase() || b.barcode && x.barcode === b.barcode))) fail('Another product has this name or barcode.');
+  const f = { name: b.name, category: b.category || 'Other', barcode: b.barcode, price_cents: b.price_cents, low_at: b.low_at, adult: b.adult, active: b.active !== false };
+  if (g) Object.assign(g, f); else { const x = { id: ++pid, ...f, cost_cents: b.cost_cents, stock: 0, moves: [] }; db.goods.push(x); if (b.stock) mv(x, b.stock, 'count', 'Starting stock'); } return {};
 }
 function login(root, start) {
   root.innerHTML = `<div class="login"><div class="wrap"><div class="head"><div class="p">P</div><h1>Park &amp; Go<br>staff app</h1></div>

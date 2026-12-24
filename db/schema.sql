@@ -301,7 +301,76 @@ create table if not exists energy_days (
 alter table payments add column if not exists charge_id int references charges;
 create index if not exists payments_by_charge on payments (charge_id);
 
+-- ---------- tobacco shop ----------
+create table if not exists products (
+  id serial primary key,
+  unit_id int not null references units,
+  name text not null,
+  category text not null,
+  barcode text not null default '',
+  price_cents int not null check (price_cents > 0),
+  cost_cents int not null default 0 check (cost_cents >= 0),   -- average buying price
+  stock int not null default 0 check (stock >= 0),
+  low_at int not null default 10,
+  adult boolean not null default true,
+  active boolean not null default true
+);
+create unique index if not exists product_name_once on products (unit_id, lower(name)) where active;
+create unique index if not exists barcode_once on products (unit_id, barcode) where active and barcode <> '';
+-- Every change of stock. Adding up qty always gives products.stock.
+create table if not exists stock_moves (
+  id bigserial primary key,
+  product_id int not null references products,
+  qty int not null,
+  kind text not null check (kind in ('sale','return','delivery','count')),
+  note text not null default '',
+  staff_id int not null references staff,
+  at timestamptz not null default now()
+);
+create index if not exists moves_by_product on stock_moves (product_id, id);
+create table if not exists deliveries (
+  id serial primary key,
+  unit_id int not null references units,
+  supplier text not null,
+  total_cents int not null,
+  staff_id int not null references staff,
+  at timestamptz not null default now()
+);
+create table if not exists shop_sales (
+  id serial primary key,
+  unit_id int not null references units,
+  key text not null,
+  total_cents int not null,
+  method text not null check (method in ('cash','card')),
+  cancelled boolean not null default false,
+  sold_by int not null references staff,
+  sold_at timestamptz not null default now(),
+  unique (unit_id, sold_by, key)
+);
+create index if not exists shop_sales_by_time on shop_sales (unit_id, sold_at);
+create table if not exists shop_sale_items (
+  id serial primary key,
+  sale_id int not null references shop_sales,
+  product_id int not null references products,
+  name text not null,
+  qty int not null check (qty > 0),
+  price_cents int not null,
+  cost_cents int not null
+);
+create index if not exists items_by_sale on shop_sale_items (sale_id);
+create table if not exists cash_counts (
+  id serial primary key,
+  unit_id int not null references units,
+  staff_id int not null references staff,
+  expected_cents int not null,
+  counted_cents int not null,
+  note text not null default '',
+  last_payment int not null,
+  at timestamptz not null default now()
+);
+alter table payments add column if not exists shop_sale_id int references shop_sales;
+
 -- Only these can be negative, for refunds. Keep this last: it covers every column above.
 alter table payments drop constraint if exists payments_amount_cents_check;
 alter table payments add constraint payments_amount_cents_check
-  check (amount_cents >= 0 or sale_id is not null or wash_id is not null or charge_id is not null);
+  check (amount_cents >= 0 or sale_id is not null or wash_id is not null or charge_id is not null or shop_sale_id is not null);

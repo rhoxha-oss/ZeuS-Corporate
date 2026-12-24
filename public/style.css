@@ -81,3 +81,13 @@ textarea{font:inherit;color:inherit;width:100%;border:2px solid var(--line);bord
 .sunday{display:grid;grid-template-columns:86px 1fr 112px;gap:10px;align-items:center;width:100%;background:none;padding:6px 0;font-weight:400;text-align:left;border-radius:0}.sunday:disabled{opacity:1;cursor:default}.sunday small{font-size:14px;line-height:1.25;text-align:right}
 .bars{display:grid;gap:3px}.bars i{height:12px;background:var(--sign)}.bars i+i{background:#0050b5}
 details{margin-top:16px}summary{min-height:48px;display:flex;align-items:center;font-weight:600;text-decoration:underline;cursor:pointer}
+.shelf{display:flex;align-items:flex-end;gap:5px;height:96px;margin-top:18px;border-bottom:5px solid var(--on)}.shelf i{flex:1;max-width:26px;background:#fff;border:2px solid var(--on);border-bottom:0;border-top-width:9px}.shelf .bad{background:#c4210f}
+.goods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.goods .empty{grid-column:1/-1}
+.good{display:grid;grid-template-rows:1fr auto;background:var(--soft);border-radius:6px;overflow:hidden}.good>button{border-radius:0}
+.good [data-add]{position:relative;text-align:left;display:grid;gap:2px;align-content:start;padding:12px;min-height:104px;font-weight:400}.good [data-add]:disabled{opacity:1;cursor:default}.good.out{opacity:.6}
+.good b{line-height:1.2;padding-right:26px;overflow-wrap:anywhere}.good span{font-weight:800;font-size:19px}.good small{color:var(--dim);font-size:14px}.good small.late{color:var(--red)}
+.good i{position:absolute;top:8px;right:8px;min-width:28px;height:28px;border-radius:14px;background:#0050b5;color:#fff;font-style:normal;font-weight:800;display:grid;place-items:center;padding:3px 6px 0}
+.mini{min-height:44px;font-size:14px;border-top:1px solid var(--line);text-decoration:underline}
+#basket .wrap{position:fixed;left:0;right:0;bottom:calc(72px + env(safe-area-inset-bottom,0px))}#pay{width:100%;font-size:18px;min-height:56px;background:#0050b5}
+.row .qty{flex:none;display:flex;align-items:center;gap:12px}.qty button{width:48px;padding:0;font-size:22px}
+.dline{border-bottom:1px solid var(--line);margin-bottom:14px}.dline .tier{margin-top:10px}#dform>button{justify-self:start}

@@ -1,6 +1,6 @@
 # ZeuS-Corporate
 
-One phone-friendly app and one PostgreSQL database for all businesses. Working now at the airport location: staff, roles, login, parking, the car showroom, rental offices with invoices, the car wash, and solar and EV charging.
+One phone-friendly app and one PostgreSQL database for all businesses. Working now at the airport location: staff, roles, login, parking, the car showroom, rental offices with invoices, the car wash, solar and EV charging, and the tobacco shop.
 
 ## Run it
 
@@ -30,7 +30,7 @@ TEST_DATABASE_URL=postgres://localhost/business_app_test npm test
 ## Where things are
 
 - `db/schema.sql`: tables. `db/structure.js`: businesses, staff roles, starting prices
-- `app.js`: server, permission checks, parking, money and staff. `showroom.js`, `offices.js`, `wash.js`, `energy.js`: one file per business
+- `app.js`: server, permission checks, parking, money and staff. `showroom.js`, `offices.js`, `wash.js`, `energy.js`, `shop.js`: one file per business
 - `invoicing.js`: makes rent invoices on the 1st (due on the 5th) and each company's wash invoice when the month is over. `server.js` runs it every hour
 - `public/`: phone screens. `public/rules.js`: price rules used by both sides
 
@@ -41,4 +41,5 @@ TEST_DATABASE_URL=postgres://localhost/business_app_test npm test
 - Payments are recorded, not processed. No official (fiscal) invoices yet.
 - Starting parking capacity (120), parking prices and wash prices are placeholders; change them in the app.
 - Chargers are not connected: staff start, stop and enter kWh by hand. Charger types, powers and prices are placeholders.
+- The shop starts with no products. Sales are recorded, not sent to a fiscal cash register.
 - VAT starts at 0%. Invoices are ordinary invoices, not registered with a tax authority.

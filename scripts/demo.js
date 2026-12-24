@@ -45,7 +45,8 @@ const free = () => { for (let i = 1; i <= db.capacity; i++) if (!parked().some(s
 const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_supervisor: 'Edon (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_shift: 'Gent (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)', energy_manager: 'Rea (sample)', energy_shift: 'Ina (sample)', charger_support: 'Eva (sample)', charger_technician: 'Taulant (sample)', shop_manager: 'Lori (sample)', shop_shift: 'Niko (sample)', shop_seller: 'Dona (sample)', maintenance_manager: 'Agron (sample)', mechanic: 'Bujar (sample)', transport_manager: 'Fatos (sample)', staff_driver: 'Kujtim (sample)' };
 async function api(method, url, b = {}) {
   const [p, qs] = url.split('?'), q = new URLSearchParams(qs), m = p.match(/^\/(stays|staff)\/(\d+)(?:\/(\w+))?$/), now = new Date();
-  if (p === '/me') { if (!who) fail('Please log in.'); const r = role(who); return { name: ME[who], role: r.name, rank: r.rank, perms: r.perms }; }
+  if (p === '/me') { if (!who) fail('Please log in.'); const r = role(who); const place = { id: 1, name: 'Airport Park & Go' }; return { name: ME[who], role: r.name, rank: r.rank, perms: r.perms, location: place, ...(who === 'ceo' ? { locations: [place] } : {}) }; }
+  if (/^\/locations/.test(p)) fail('The preview has one location only.');
   if (p === '/logout') { who = null; return {}; }
   if (p === '/units') return U.filter(u => !myKind() || u[0] === myKind()).map(([kind, name, live], i) => ({ id: i, name, kind, live: !!live, location: 'Airport Park & Go', staff: db.staff.filter(s => s.active && role(s.role_key).unit_kind === kind).length }));
   if (p === '/parking' && method === 'GET') { has('parking.view');

@@ -32,6 +32,23 @@ async function tx(fn) {
   } finally { c.release(); }
 }
 
+// Starting prices for the businesses of a location, only where none are set yet.
+async function seed(c, loc, kinds) {
+  const unit = async k => kinds.includes(k) && (await c.query('select id from units where location_id=$1 and kind=$2', [loc, k])).rows[0]?.id;
+  const park = await unit('parking'), wash = await unit('wash'), energy = await unit('energy');
+  if (park && !(await c.query('select 1 from parking_rates where unit_id=$1', [park])).rowCount)
+    for (const [d, p] of S.rates) await c.query('insert into parking_rates values($1,$2,$3)', [park, d, p]);
+  if (wash && !(await c.query('select 1 from wash_types where unit_id=$1', [wash])).rowCount)
+    for (const w of S.washTypes) await c.query('insert into wash_types(unit_id,name,price_cents,fleet_cents) values($1,$2,$3,$4)', [wash, ...w]);
+  if (energy) await c.query('insert into energy_prices values($1,$2,$3) on conflict do nothing', [energy, ...S.energyPrices]);
+}
+// Adds businesses to a location. The real spaces, offices and chargers are set later in the app.
+async function addUnits(c, loc, kinds) {
+  for (const [kind, name] of S.units.filter(u => kinds.includes(u[0])))
+    await c.query(`insert into units(location_id,kind,name,live,capacity) values($1,$2,$3,true,$4) on conflict (location_id,name) do nothing`, [loc, kind, name, { parking: 50, offices: 1 }[kind] ?? null]);
+  await seed(c, loc, kinds);
+}
+
 // Creates tables, businesses and roles. Never overwrites capacity or prices already set in the app.
 async function setup() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
@@ -46,18 +63,12 @@ async function setup() {
       await c.query(`insert into roles(key,name,rank,unit_kind,reports_to,perms) values($1,$2,$3,$4,$5,$6)
         on conflict (key) do update set name=excluded.name, rank=excluded.rank, unit_kind=excluded.unit_kind,
         reports_to=excluded.reports_to, perms=excluded.perms`, r);
-    const park = (await c.query(`select id from units where location_id=$1 and kind='parking'`, [loc])).rows[0].id;
-    if (!(await c.query('select 1 from parking_rates where unit_id=$1', [park])).rowCount)
-      for (const [d, p] of S.rates) await c.query('insert into parking_rates values($1,$2,$3)', [park, d, p]);
-    const wash = (await c.query(`select id from units where location_id=$1 and kind='wash'`, [loc])).rows[0].id;
-    if (!(await c.query('select 1 from wash_types where unit_id=$1', [wash])).rowCount)
-      for (const w of S.washTypes) await c.query('insert into wash_types(unit_id,name,price_cents,fleet_cents) values($1,$2,$3,$4)', [wash, ...w]);
+    await seed(c, loc, S.units.map(u => u[0]));
     const energy = (await c.query(`select id from units where location_id=$1 and kind='energy'`, [loc])).rows[0].id;
-    await c.query('insert into energy_prices values($1,$2,$3) on conflict do nothing', [energy, ...S.energyPrices]);
     if (!(await c.query('select 1 from chargers where unit_id=$1', [energy])).rowCount) {
       let n = 0;
       for (const [count, kind, kw] of S.chargers) for (let i = 0; i < count; i++) await c.query('insert into chargers(unit_id,number,kind,kw) values($1,$2,$3,$4)', [energy, ++n, kind, kw]);
     }
   });
 }
-module.exports = { pool, tx, setup, hashPassword, checkPassword };
+module.exports = { pool, tx, setup, addUnits, kinds: S.units.map(u => u[0]), hashPassword, checkPassword };

@@ -1,6 +1,6 @@
 # ZeuS-Corporate
 
-One phone-friendly app and one PostgreSQL database for all businesses. Working now at the airport location: staff, roles, login, parking, the car showroom, rental offices with invoices, the car wash, solar and EV charging, the tobacco shop, maintenance jobs that any staff member can report, and staff transport between home and work.
+One phone-friendly app and one PostgreSQL database for all businesses. Working now at the airport location: staff, roles, login, parking, the car showroom, rental offices with invoices, the car wash, solar and EV charging, the tobacco shop, maintenance jobs that any staff member can report, and staff transport between home and work. The CEO can add more locations in the app, each with its own businesses, and switch between them.
 
 ## Run it
 

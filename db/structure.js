@@ -26,7 +26,7 @@ const showroomAll = [...Object.values(C), P.money, P.staff];
 const all = [...new Set([...parkingAll, ...showroomAll, ...Object.values(O), ...Object.values(W), ...Object.values(E), ...Object.values(S), ...Object.values(M), ...Object.values(T)])];
 // [key, name, rank, unit kind, reports to, permissions]
 const roles = [
-  ['ceo', 'CEO', 0, null, null, all],
+  ['ceo', 'CEO', 0, null, null, [...all, 'locations.manage']],
   ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money, C.view, C.cost, O.view, O.pay, W.view, E.view, S.view, S.cost, S.counts, M.view]],
   ['hr_head', 'Head of HR', 10, null, 'ceo', [P.staff]],
   ['location_manager', 'Location manager', 20, null, 'ceo', all],

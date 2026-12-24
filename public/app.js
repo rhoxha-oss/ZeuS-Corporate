@@ -6,7 +6,7 @@ let me = null, view = 'today', cur = 'EUR', rates = [], carTab = 'parked', carQ 
 
 const api = window.DEMO?.api || (async (method, path, body) => {
   let r;
-  try { r = await fetch('/api' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) }); }
+  try { r = await fetch('/api' + path, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), 'X-Location': localStorage.getItem('loc') || '' }, body: body && JSON.stringify(body) }); }
   catch { throw new Error('No connection. Check your internet and try again.'); }
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== '/login' && me) { me = null; sheet.close(); login('You were logged out. Please log in again.'); }
@@ -57,7 +57,7 @@ async function start() {
 
 // ---------- frame ----------
 const BIZ = [['today', 'Parking', 'parking'], ['showroom', 'Car showroom', 'showroom'], ['offices', 'Rental offices', 'offices'], ['wash', 'Car wash', 'wash'], ['energy', 'Solar and EV charging', 'energy'], ['shop', 'Tobacco shop', 'shop'], ['maintenance', 'Maintenance', 'maintenance'], ['transport', 'Staff transport', 'transport']];
-const mine = () => BIZ.filter(b => can(b[2] + '.view')), many = () => mine().length > 1;
+const mine = () => BIZ.filter(b => can(b[2] + '.view') && (!me.kinds || me.kinds.includes(b[2]))), many = () => mine().length > 1;
 // People with one business go straight to it. People with several get a home page.
 const tabs = () => [
   ...(many() ? [['home', 'Home']] : mine().map(([k]) => [k, { today: 'Today', showroom: 'Showroom', offices: 'Offices', wash: 'Car wash', energy: 'Chargers', shop: 'Shop', maintenance: 'Jobs', transport: 'Rides' }[k]])),
@@ -96,9 +96,10 @@ async function home() {
   const list = await Promise.all(mine().map(async ([k, name]) => [k, name, ...await facts[k]()]));
   const m = can('money.view') ? await api('GET', '/money') : null, t = m && m.week.at(-1);
   return () => {
-    frame(`<div class="head"><div class="p">P</div><h1>${t ? `${money(t.cash + t.card + t.bank)} received today` : 'All businesses'}</h1></div>`,
+    frame(`<div class="head"><div class="p">P</div><h1>${t ? `${money(t.cash + t.card + t.bank)} received today` : 'All businesses'}</h1></div>${me.locations?.length > 1 ? `<label class="place">Location<select id="place">${me.locations.map(l => `<option value="${Number(l.id)}" ${l.id === me.location.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>` : ''}`,
       `<div class="biz">${list.map(([k, name, big, small, bad]) => `<button data-biz="${k}"><b>${name}</b><strong class="${bad ? 'late' : ''}">${big}</strong><small>${small}</small></button>`).join('')}</div>`);
     root.querySelectorAll('[data-biz]').forEach(b => b.onclick = () => show(b.dataset.biz));
+    if ($('#place')) $('#place').onchange = e => goTo(e.target.value);
   };
 }
 
@@ -252,18 +253,36 @@ async function staff() {
   };
 }
 
+// ---------- locations ----------
+async function goTo(loc) { localStorage.setItem('loc', loc); me = await api('GET', '/me'); await show('home'); }
+function placeForm(l) {
+  const have = l ? me.kinds : [];
+  openSheet(`<form id="lf"><h2 id="sheet-title">${l ? 'Add businesses here' : 'Add a location'}</h2><label>Name of the location<input id="lname" name="name" maxlength="60" autocomplete="off" value="${esc(l?.name)}" required></label>
+    <h3>Businesses at this location</h3>${BIZ.map(([, name, kind]) => `<label class="tick"><input type="checkbox" data-kind="${kind}" ${have.includes(kind) ? 'checked' : ''} ${have.includes(kind) ? 'disabled' : ''}>${name}</label>`).join('')}
+    <p style="margin-top:14px">${l ? 'A business cannot be removed once it is added.' : 'Each business starts with standard prices. Set the real spaces, offices, chargers and prices in each business.'}</p>
+    <p class="err" role="alert"></p><div class="acts pair" style="margin:0"><button class="go">${l ? 'Save location' : 'Add location'}</button><button type="button" class="close">Close</button></div></form>`);
+  onSubmit($('#lf'), async f => {
+    const kinds = [...sheet.querySelectorAll('[data-kind]:checked')].map(c => c.dataset.kind);
+    if (!kinds.length) throw new Error('Choose at least one business.');
+    const r = await api(l ? 'PUT' : 'POST', l ? '/locations/' + l.id : '/locations', { name: f.name, kinds });
+    sheet.close(); toast(l ? 'Location saved' : 'Location added'); await goTo(l ? l.id : r.id);
+  });
+}
+
 // ---------- more ----------
 async function more() {
   const units = await api('GET', '/units'), p = can('parking.setup') ? await api('GET', '/parking') : null, reported = await api('GET', '/jobs/mine').catch(() => null), rides = await api('GET', '/transport/mine').catch(() => null); if (p) cur = p.currency;
   return () => {
     const tier = r => `<div class="tier"><label>From day<input class="d" type="number" inputmode="numeric" min="1" max="366" value="${r ? Number(r.min_days) : ''}" required></label><label>${esc(cur)} per day<input class="c" type="number" inputmode="decimal" min="0" step="0.01" value="${r ? r.day_cents / 100 : ''}" required></label><button type="button" aria-label="Remove this price">×</button></div>`;
-    frame(`<h1>${esc(units[0]?.location || 'Park & Go')}</h1>`, `${reported ? views.maintenance.mine(reported) : ''}${rides ? views.transport.mine(rides) : ''}<section><h2>Language</h2>${I18n.picker()}</section><section><h2>Businesses</h2>${units.map(u => `<div class="row"><span><b>${esc(u.name)}</b><small>${Number(u.staff)} staff</small></span><em class="${u.live ? '' : 'dim'}">${u.live ? 'Working now' : 'Screens come next'}</em></div>`).join('')}</section>
+    frame(`<h1>${esc(me.location?.name || units[0]?.location || 'Park & Go')}</h1>`, `${reported ? views.maintenance.mine(reported) : ''}${rides ? views.transport.mine(rides) : ''}<section><h2>Language</h2>${I18n.picker()}</section>${me.locations ? `<section><h2>Locations</h2>${me.locations.map(l => `<button class="row" data-loc="${Number(l.id)}"><span><b>${esc(l.name)}</b></span><em>${l.id === me.location.id ? 'You are here' : ''}</em></button>`).join('')}${can('locations.manage') ? '<div class="acts pair"><button id="addloc">Add a location</button><button id="editloc">Add businesses here</button></div>' : ''}</section>` : ''}<section><h2>Businesses</h2>${units.map(u => `<div class="row"><span><b>${esc(u.name)}</b><small>${Number(u.staff)} staff</small></span><em class="${u.live ? '' : 'dim'}">${u.live ? 'Working now' : 'Screens come next'}</em></div>`).join('')}</section>
       ${p ? `<section><h2>Parking spaces and prices</h2><form id="setup"><label>Number of spaces<input id="cap" type="number" inputmode="numeric" min="1" max="5000" value="${Number(p.capacity)}" required></label>
         <div><div id="tiers">${p.rates.map(tier).join('')}</div><button type="button" id="plus">Add a price</button></div><p class="err" role="alert"></p><button class="go">Save spaces and prices</button></form></section>` : ''}
       ${window.DEMO ? '' : `<section><h2>Your password</h2><form id="pw"><label>Current password<input id="current" name="current" type="password" autocomplete="current-password" required></label><label>New password (8 characters or more)<input id="next" name="next" type="password" autocomplete="new-password" minlength="8" required></label><p class="err" role="alert"></p><button>Change password</button></form></section>`}`);
     I18n.bind(() => show('more'));
     if ($('#report')) $('#report').onclick = views.maintenance.report;
     views.transport.bindMine();
+    root.querySelectorAll('[data-loc]').forEach(b => b.onclick = () => goTo(b.dataset.loc));
+    if ($('#addloc')) { $('#addloc').onclick = () => placeForm(); $('#editloc').onclick = () => placeForm(me.location); }
     if (p) {
       $('#plus').onclick = () => $('#tiers').insertAdjacentHTML('beforeend', tier());
       $('#tiers').onclick = e => { if (e.target.closest('button')) e.target.closest('.tier').remove(); };

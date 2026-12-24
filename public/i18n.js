@@ -891,6 +891,23 @@ Ride copied|Udhëtimi u kopjua|Corsa copiata
 Needs transport|Ka nevojë për transport|Ha bisogno di trasporto
 Where the driver should stop|Ku duhet të ndalojë shoferi|Dove deve fermarsi l'autista
 today|sot|oggi
+Locations|Vendndodhjet|Sedi
+Location|Vendndodhja|Sede
+You are here|Jeni këtu|Sei qui
+Add a location|Shto një vendndodhje|Aggiungi una sede
+Add businesses here|Shto biznese këtu|Aggiungi attività qui
+Name of the location|Emri i vendndodhjes|Nome della sede
+Businesses at this location|Bizneset në këtë vendndodhje|Attività in questa sede
+Add location|Shto vendndodhjen|Aggiungi la sede
+Location added|Vendndodhja u shtua|Sede aggiunta
+Location saved|Vendndodhja u ruajt|Sede salvata
+Save location|Ruaj vendndodhjen|Salva la sede
+A business cannot be removed once it is added.|Një biznes nuk hiqet më pasi shtohet.|Un'attività non si può togliere dopo averla aggiunta.
+Each business starts with standard prices. Set the real spaces, offices, chargers and prices in each business.|Çdo biznes fillon me çmime standarde. Vendosni vendet, zyrat, karikuesit dhe çmimet reale te secili biznes.|Ogni attività parte con prezzi standard. Imposta posti, uffici, colonnine e prezzi reali in ogni attività.
+Enter the name of the location.|Shkruani emrin e vendndodhjes.|Inserisci il nome della sede.
+Choose at least one business.|Zgjidhni të paktën një biznes.|Scegli almeno un'attività.
+A location with this name already exists.|Ekziston tashmë një vendndodhje me këtë emër.|Esiste già una sede con questo nome.
+The preview has one location only.|Pamja paraprake ka vetëm një vendndodhje.|L'anteprima ha una sola sede.
 My transport|Transporti im|Il mio trasporto
 Pickup {0}|Marrja {0}|Ritiro {0}
 I need transport to work|Kam nevojë për transport për në punë|Ho bisogno del trasporto per il lavoro

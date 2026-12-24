@@ -96,3 +96,4 @@ details{margin-top:16px}summary{min-height:48px;display:flex;align-items:center;
 .ract{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}.ract>*{flex:1 0 auto}.ract [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .pick{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}.pick .tick{flex:1}.pick b{display:block;font-weight:600}.pick small{display:block;color:var(--dim);font-size:14px}.pick input[type=time]{flex:none;width:118px}
 #tmine{margin-top:14px}
+.place{display:block;margin-top:16px;font-weight:600}.place select{background:#fff;color:#17191b;border-color:#17191b}

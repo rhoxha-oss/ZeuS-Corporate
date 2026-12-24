@@ -45,19 +45,19 @@ test('the coordinator plans a ride; nobody is on two rides', async () => {
   tomorrow = new Date(new Date(today + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10);
   assert.deepEqual(d.drivers.map(x => x.name), ['boss', 'drv', 'drv2']);
   assert.deepEqual(d.people.filter(p => p.needs_ride).map(p => [p.name, p.pickup, p.unit]), [['a', 'Bus station', 'Car wash'], ['b', 'School street', 'Parking']]);
-  R = { day: today, time: '05:30', direction: 'to_work', vehicle: 'Van 1', seats: 3, driver: ids.drv, passengers: [{ id: ids.b }, { id: ids.a, time: '06:10' }, { id: ids.c, time: '05:50' }] };
+  R = { day: today, time: '23:30', direction: 'to_work', vehicle: 'Van 1', seats: 3, driver: ids.drv, passengers: [{ id: ids.b }, { id: ids.a, time: '06:10' }, { id: ids.c, time: '05:50' }] };
   const post = b => st('boss', 'POST', '/rides', b);
   assert.equal(await st('drv', 'POST', '/rides', R), 403);
   for (const bad of [{ day: '2026-02-31' }, { time: '25:00' }, { direction: 'up' }, { vehicle: ' ' }, { seats: 2 }, { driver: ids.a }, { passengers: [{ id: ids.a }, { id: ids.a }] }, { passengers: [{ id: 999999 }] }])
     assert.equal(await post({ ...R, ...bad }), 400, JSON.stringify(bad));
   assert.deepEqual((await Promise.all([1, 2].map(() => post(R)))).sort(), [201, 409], 'two planners at once');
-  assert.equal(await post({ ...R, direction: 'to_home', time: '14:15', driver: null }), 201, 'the way home is another ride');
+  assert.equal(await post({ ...R, direction: 'to_home', time: '23:45', driver: null }), 201, 'the way home is another ride');
   const mineD = (await call('drv', 'GET', '/transport')).body;
   assert.equal(mineD.rides.length, 1); assert.equal(mineD.people, undefined); ride = mineD.rides[0].id;
   assert.deepEqual(mineD.rides[0].people.map(p => [p.name, p.time]), [['c', '05:50'], ['a', '06:10'], ['b', '']], 'earliest pickup first');
   assert.ok(mineD.rides[0].people[0].phone.startsWith('+1555'));
   assert.equal((await call('drv2', 'GET', '/transport')).body.rides.length, 0, 'other drivers do not see these passengers');
-  const m = await mine('a'); assert.equal(m.rides.length, 2); assert.equal(m.rides[0].driver, 'drv'); assert.equal(m.rides[0].pickup_time, '06:10'); assert.equal(m.rides[0].at, '05:30');
+  const m = await mine('a'); assert.equal(m.rides.length, 2); assert.equal(m.rides[0].driver, 'drv'); assert.equal(m.rides[0].pickup_time, '06:10'); assert.equal(m.rides[0].at, '23:30');
 });
 test('the driver starts, marks every passenger and finishes', async () => {
   const go = (n, what, body) => st(n, 'POST', `/rides/${ride}/${what}`, body);
@@ -76,7 +76,7 @@ test('copy, change and cancel', async () => {
   const first = await copy(); assert.equal(first.status, 201); assert.equal((await copy()).status, 409);
   const next = (await call('boss', 'GET', '/transport?day=' + tomorrow)).body;
   assert.equal(next.day, tomorrow); assert.equal(next.rides.length, 1); assert.equal(next.rides[0].status, 'planned'); assert.deepEqual(next.rides[0].people.map(p => p.status), ['booked', 'booked', 'booked']);
-  assert.equal(next.rides[0].at, '05:30'); assert.equal(new Date(next.rides[0].starts_at).toLocaleTimeString('en-GB', { timeZone: 'Europe/Tirane', hour: '2-digit', minute: '2-digit' }), '05:30');
+  assert.equal(next.rides[0].at, '23:30'); assert.equal(new Date(next.rides[0].starts_at).toLocaleTimeString('en-GB', { timeZone: 'Europe/Tirane', hour: '2-digit', minute: '2-digit' }), '23:30');
   const id = first.body.id, edit = b => st('boss', 'PUT', `/rides/${id}`, { ...R, day: tomorrow, ...b });
   assert.equal(await edit({ seats: 2, passengers: [{ id: ids.a, time: '06:00' }] }), 200);
   assert.equal((await call('boss', 'GET', '/transport?day=' + tomorrow)).body.rides[0].people.length, 1);

@@ -1,7 +1,7 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const path = require('node:path');
-const { pool, tx, hashPassword, checkPassword } = require('./db');
+const { pool, tx, addUnits, kinds, hashPassword, checkPassword } = require('./db');
 const { price, cleanPlate, cleanPhone } = require('./public/rules');
 
 const app = express();
@@ -59,6 +59,9 @@ app.use('/api', async (req, res, next) => {
       where x.token_hash=$1 and x.expires_at>now() and s.active`, [sha(token)])).rows[0];
   if (!me) throw new Fail(401, 'Please log in.');
   req.me = me;
+  // People who belong to no single location (CEO, heads) work in one location at a time, chosen in the app.
+  me.everywhere = me.location_id === null;
+  if (me.everywhere) me.location_id = (await pool.query('select id from locations order by (id=$1) desc,id limit 1', [Number(req.headers['x-location']) | 0])).rows[0].id;
   if (me.must_change && !['/me', '/password', '/logout'].includes(req.path)) throw new Fail(403, 'Choose your own password first.');
   next();
 });
@@ -68,9 +71,42 @@ app.post('/api/logout', async (req, res) => {
   await pool.query('delete from sessions where token_hash=$1', [sha(sid(req))]);
   res.clearCookie('sid', cookie).json({ ok: true });
 });
-app.get('/api/me', (req, res) => {
+app.get('/api/me', async (req, res) => {
   const { id, name, role, rank, perms, must_change } = req.me;
-  res.json({ id, name, role, rank, perms, must_change });
+  const [all, units] = await Promise.all([pool.query('select id,name from locations order by id'),
+    pool.query('select kind from units where location_id=$1 and live and ($2::int is null or id=$2)', [req.me.location_id, req.me.unit_id])]);
+  res.json({ id, name, role, rank, perms, must_change, location: all.rows.find(l => l.id === req.me.location_id), kinds: units.rows.map(u => u.kind),
+    ...(req.me.everywhere && !must_change ? { locations: all.rows } : {}) });
+});
+
+// ---------- locations ----------
+const placeOf = body => {
+  const name = text(body?.name, 60), list = body?.kinds;
+  if (name.length < 2) throw new Fail(400, 'Enter the name of the location.');
+  if (!Array.isArray(list) || !list.every(k => kinds.includes(k)) || new Set(list).size !== list.length) throw new Fail(400, 'Choose at least one business.');
+  return { name, list };
+};
+const sameName = e => { if (e.code === '23505') throw new Fail(409, 'A location with this name already exists.'); throw e; };
+app.post('/api/locations', need('locations.manage'), async (req, res) => {
+  const { name, list } = placeOf(req.body);
+  if (!list.length) throw new Fail(400, 'Choose at least one business.');
+  const loc = await tx(async db => {
+    const l = (await db.query(`insert into locations(name,timezone,currency) select $1,timezone,currency from locations where id=$2 returning id`, [name, req.me.location_id])).rows[0].id;
+    await addUnits(db, l, list);
+    await log(db, req.me.id, 'location.add', { location: l, kinds: list });
+    return l;
+  }).catch(sameName);
+  res.status(201).json({ id: loc });
+});
+// Renames a location and adds businesses to it. A business is never removed: its records must stay.
+app.put('/api/locations/:id', need('locations.manage'), async (req, res) => {
+  const { name, list } = placeOf(req.body);
+  await tx(async db => {
+    if (!(await db.query('update locations set name=$2 where id=$1', [id(req.params.id), name])).rowCount) throw new Fail(404, 'Not found.');
+    await addUnits(db, id(req.params.id), list);
+    await log(db, req.me.id, 'location.edit', { location: id(req.params.id), kinds: list });
+  }).catch(sameName);
+  res.json({ ok: true });
 });
 app.post('/api/password', async (req, res) => {
   const next = String(req.body?.next || '');
@@ -93,7 +129,7 @@ app.get('/api/units', async (req, res) => {
 });
 
 // ---------- parking ----------
-// One unit of each kind for now. When a second location gets one, let the caller choose which.
+// One unit of each kind in a location.
 async function unitOf(req, kind, db = pool, lock = '') {
   const u = (await db.query(`select u.id,u.name,u.capacity,u.location_id,u.vat_percent,l.timezone,l.currency from units u join locations l on l.id=u.location_id
     where u.kind=$3 and u.live and ${inScope} order by u.id limit 1 ${lock}`, [req.me.location_id, req.me.unit_id, kind])).rows[0];
@@ -281,10 +317,11 @@ app.get('/api/roles', need('staff.manage'), async (req, res) => {
   const kind = req.me.unit_id && (await pool.query('select kind from units where id=$1', [req.me.unit_id])).rows[0].kind;
   res.json((await pool.query('select key,name,rank,unit_kind,reports_to from roles where rank>$1 and ($2::text is null or unit_kind=$2) order by rank,name', [req.me.rank, kind || null])).rows);
 });
-const below = `r.rank>$3 and ($1::int is null or s.location_id=$1) and ($2::int is null or s.unit_id=$2)`;
+// $4: people who belong to no single location (heads) are listed for those who work everywhere.
+const below = `r.rank>$3 and (s.location_id=$1 or ($4 and s.location_id is null)) and ($2::int is null or s.unit_id=$2)`;
 app.get('/api/staff', need('staff.manage'), async (req, res) => {
   res.json((await pool.query(`select s.id,s.name,s.phone,s.active,r.name as role,r.rank,u.name as unit from staff s join roles r on r.key=s.role_key
-    left join units u on u.id=s.unit_id where ${below} order by s.active desc,r.rank,s.name`, [req.me.location_id, req.me.unit_id, req.me.rank])).rows);
+    left join units u on u.id=s.unit_id where ${below} order by s.active desc,r.rank,s.name`, [req.me.location_id, req.me.unit_id, req.me.rank, req.me.everywhere])).rows);
 });
 app.post('/api/staff', need('staff.manage'), async (req, res) => {
   const b = req.body || {}, name = text(b.name), phone = cleanPhone(b.phone);
@@ -293,13 +330,12 @@ app.post('/api/staff', need('staff.manage'), async (req, res) => {
   if (String(b.password || '').length < 8) throw new Fail(400, 'The first password needs at least 8 characters.');
   const role = (await pool.query('select * from roles where key=$1', [text(b.role)])).rows[0];
   if (!role || role.rank <= req.me.rank) throw new Fail(403, 'You cannot give someone this role.');
-  let unit = null, loc = req.me.location_id;
+  let unit = null, loc = role.key === 'location_manager' ? req.me.location_id : null;
   if (role.unit_kind) {
     unit = (await pool.query(`select u.id,u.location_id from units u where u.kind=$3 and ${inScope} order by u.id limit 1`, [req.me.location_id, req.me.unit_id, role.unit_kind])).rows[0];
     if (!unit) throw new Fail(403, 'That role belongs to another business.');
     loc = unit.location_id;
   } else if (req.me.unit_id) throw new Fail(403, 'You cannot give someone this role.');
-  else if (role.key === 'location_manager' && !loc) loc = (await pool.query('select id from locations order by id limit 1')).rows[0].id;
   try {
     const r = await pool.query('insert into staff(name,phone,password_hash,role_key,location_id,unit_id) values($1,$2,$3,$4,$5,$6) returning id',
       [name, phone, await hashPassword(String(b.password)), role.key, loc, unit?.id ?? null]);
@@ -311,8 +347,8 @@ app.post('/api/staff', need('staff.manage'), async (req, res) => {
   }
 });
 app.patch('/api/staff/:id', need('staff.manage'), async (req, res) => {
-  const s = (await pool.query(`select s.id from staff s join roles r on r.key=s.role_key where ${below} and s.id=$4`,
-    [req.me.location_id, req.me.unit_id, req.me.rank, id(req.params.id)])).rows[0];
+  const s = (await pool.query(`select s.id from staff s join roles r on r.key=s.role_key where ${below} and s.id=$5`,
+    [req.me.location_id, req.me.unit_id, req.me.rank, req.me.everywhere, id(req.params.id)])).rows[0];
   if (!s) throw new Fail(404, 'Not found.');
   const { active, password } = req.body || {};
   if (password !== undefined) {

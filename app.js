@@ -8,9 +8,14 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use((req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'X-Robots-Tag': 'noindex',
+    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" });
+  if (process.env.NODE_ENV === 'production') res.set('Strict-Transport-Security', 'max-age=31536000');
+  if (req.path.startsWith('/api')) res.set('Cache-Control', 'no-store');
   next();
 });
+// The hosting company calls this to check that the app and its database are alive.
+app.get('/healthz', async (req, res) => { await pool.query('select 1'); res.json({ ok: true }); });
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json({ limit: '50kb' }));
 

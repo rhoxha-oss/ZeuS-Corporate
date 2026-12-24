@@ -1,0 +1,35 @@
+# Hosting setup for Render (render.com). Reference: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: business-app
+    runtime: node
+    region: frankfurt
+    plan: 0.5c-512mb
+    branch: main
+    autoDeployTrigger: checksPass   # a new version goes live only when all tests pass
+    buildCommand: npm ci
+    preDeployCommand: npm run setup # updates the database; creates the CEO account the first time
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: business-db
+          property: connectionString
+      # Render asks for these three when the app is first created. Never write them in this file.
+      - key: OWNER_NAME
+        sync: false
+      - key: OWNER_PHONE
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+
+databases:
+  - name: business-db
+    region: frankfurt
+    plan: 0.1c-256mb
+    diskSizeGB: 5
+    postgresMajorVersion: "17"
+    ipAllowList: []                 # only the app can reach the database, not the internet

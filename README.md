@@ -4,7 +4,7 @@ One phone-friendly app and one PostgreSQL database for all businesses. Working n
 
 ## Run it
 
-Needs Node 20+ and PostgreSQL.
+Needs Node 22 and PostgreSQL.
 
 ```bash
 npm install
@@ -16,6 +16,12 @@ npm start
 
 `npm run setup` is safe to run again after changing `db/structure.js` (businesses, roles, permissions).
 In production, serve over HTTPS and set `NODE_ENV=production`; logins use secure cookies there. Back up the database daily.
+
+## Put it online
+
+`render.yaml` describes the hosting on Render: the app, a private PostgreSQL database in Frankfurt, and HTTPS. In Render choose New > Blueprint and pick this repository. It asks for the CEO's name, phone and first password. After the first login, change the password in the app and delete `OWNER_PASSWORD` in Render.
+
+Pushes to `main` go live by themselves once the tests pass on GitHub.
 
 ## Test
 

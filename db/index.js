@@ -8,6 +8,9 @@ const scrypt = promisify(crypto.scrypt);
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL || 'postgres://localhost/business_app' });
 
+// A dropped idle connection must not stop the app; the next request opens a new one.
+pool.on('error', e => console.error('Database connection lost:', e.message));
+
 async function hashPassword(pw) {
   const salt = crypto.randomBytes(16);
   return salt.toString('hex') + ':' + (await scrypt(pw, salt, 32)).toString('hex');

@@ -14,10 +14,10 @@ const api = window.DEMO?.api || (async (method, path, body) => {
   return data;
 });
 const can = p => me.perms.includes(p);
-const money = c => new Intl.NumberFormat('en-GB', { style: 'currency', currency: cur, minimumFractionDigits: c % 100 ? 2 : 0 }).format(c / 100);
+const money = c => new Intl.NumberFormat(I18n.locale(), { style: 'currency', currency: cur, minimumFractionDigits: c % 100 ? 2 : 0 }).format(c / 100);
 const when = d => { const x = new Date(d), today = new Date().toDateString() === x.toDateString();
-  const t = x.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return today ? `today ${t}` : `${x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${t}`; };
+  const t = x.toLocaleTimeString(I18n.locale(), { hour: '2-digit', minute: '2-digit' });
+  return today ? `today ${t}` : `${I18n.date(x, { weekday: 'short', day: 'numeric', month: 'short' })}, ${t}`; };
 const local = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 let tt; const toast = m => { $('#toast').textContent = m; clearTimeout(tt); tt = setTimeout(() => $('#toast').textContent = '', 3500); };
 
@@ -33,16 +33,20 @@ const onSubmit = (form, fn) => form.addEventListener('submit', e => { e.preventD
 function login(msg = '') {
   if (window.DEMO) return window.DEMO.login(root, start);
   root.innerHTML = `<div class="login"><div class="wrap"><div class="head"><div class="p">P</div><h1>Park &amp; Go<br>staff app</h1></div>
+    ${I18n.picker()}
     <form id="login"><label>Phone number<input id="phone" name="phone" type="tel" autocomplete="username" placeholder="+355 69 123 4567" required></label>
     <label>Password<input id="password" name="password" type="password" autocomplete="current-password" required></label>
     <p class="err" role="alert">${esc(msg)}</p><button class="dark">Log in</button></form></div></div>`;
+  I18n.bind(() => login());
   onSubmit($('#login'), async d => { await api('POST', '/login', d); await start(); });
 }
 function firstPassword() {
   root.innerHTML = `<div class="login"><div class="wrap"><div class="head"><div class="p">P</div><h1>Choose your own password</h1></div>
+    ${I18n.picker()}
     <form id="pw"><label>Password you were given<input id="current" name="current" type="password" autocomplete="current-password" required></label>
     <label>New password (8 characters or more)<input id="next" name="next" type="password" autocomplete="new-password" minlength="8" required></label>
     <p class="err" role="alert"></p><button class="dark">Save password</button></form></div></div>`;
+  I18n.bind(firstPassword);
   onSubmit($('#pw'), async d => { await api('POST', '/password', d); await start(); });
 }
 async function start() {
@@ -112,7 +116,7 @@ async function today() {
     frame(`<div class="head"><div class="p">P</div><h1>${free} ${free === 1 ? 'space' : 'spaces'} free</h1></div>
       <div class="bays" role="img" aria-label="${p.parked.length} of ${p.capacity} spaces taken">${Array.from({ length: p.capacity }, (_, i) => { const x = bySpace.get(i + 1); return `<i class="${x ? x.overdue ? 'on late' : 'on' : ''}"></i>`; }).join('')}</div>
       <div class="key"><span>${p.parked.length} parked</span><span>${lateN} late, in red</span>${p.income_today === undefined ? '' : `<span>${money(p.income_today)} taken today</span>`}</div>`,
-      `${can('parking.gate') ? '<div class="acts pair" style="margin:0 0 28px"><button class="go" id="gate">Car at the gate</button><button id="book">New booking</button></div>' : ''}
+      `${can('parking.gate') ? '<div class="acts pair" style="margin:0 0 28px"><button class="go" id="gate">Check-in</button><button id="book">New booking</button></div>' : ''}
       ${many() ? '<button id="all" style="width:100%;margin-bottom:28px">Find a car</button>' : ''}
       <section><h2>Leaving today (${p.leaving.length})</h2>${p.leaving.map(s => stayRow(s, leaves(s))).join('') || '<p class="empty">No more cars leave today.</p>'}</section>
       <section><h2>Arriving today (${p.arriving.length})</h2>${p.arriving.map(s => stayRow(s, arrives(s))).join('') || '<p class="empty">No more bookings arrive today.</p>'}</section>`);
@@ -148,7 +152,7 @@ const done = async msg => { sheet.close(); toast(msg); await show(view); };
 function addCar(now) {
   const from = new Date(); from.setMinutes(0, 0, 0); if (!now) from.setDate(from.getDate() + 1);
   const to = new Date(from); to.setDate(to.getDate() + 3);
-  openSheet(`<form id="add"><h2 id="sheet-title">${now ? 'Car at the gate' : 'New booking'}</h2>
+  openSheet(`<form id="add"><h2 id="sheet-title">${now ? 'Check-in' : 'New booking'}</h2>
     <label>Plate number<input id="plate" name="plate" autocapitalize="characters" autocomplete="off" required></label>
     <div class="two"><label>Name<input id="cname" name="name" autocomplete="off"></label><label>Phone<input id="cphone" name="phone" type="tel" autocomplete="off"></label></div>
     <div class="two">${now ? '' : `<label>Arrives<input id="from" name="from" type="datetime-local" value="${local(from)}" required></label>`}
@@ -172,9 +176,9 @@ function openStay(s) {
     [s.status === 'booked' && 'Arrives', when(s.planned_from)], [s.status !== 'left' && 'Leaves', when(s.planned_to)], ['Left', s.left_at && when(s.left_at)]].filter(x => x[0] && x[1]);
   openSheet(`<h2 id="sheet-title"><span class="plate">${esc(s.plate)}</span></h2><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     ${q ? `<p style="margin-top:18px">To pay now, ${q.days} ${q.days === 1 ? 'day' : 'days'}</p><p class="big">${money(q.cents)}</p>` : ''}<p class="err" role="alert"></p>
-    ${q && can('parking.pay') ? '<div class="acts pair"><button class="go" data-pay="cash">Paid cash, car leaves</button><button class="go" data-pay="card">Paid card, car leaves</button></div>' : ''}
+    ${q && can('parking.pay') ? '<div class="acts pair"><button class="go" data-pay="cash">Check-out, paid cash</button><button class="go" data-pay="card">Check-out, paid card</button></div>' : ''}
     ${q && !can('parking.pay') ? '<p class="dim">Send the driver to the cashier to pay.</p>' : ''}
-    <div class="acts">${s.status === 'booked' && can('parking.gate') ? '<button class="go" id="arrive">Car has arrived</button><button class="no" id="cancel">Cancel this booking</button>' : ''}<button class="close">Close</button></div>`);
+    <div class="acts">${s.status === 'booked' && can('parking.gate') ? '<button class="go" id="arrive">Check-in now</button><button class="no" id="cancel">Cancel this booking</button>' : ''}<button class="close">Close</button></div>`);
   sheet.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => run(sheet, async () => {
     try { await api('POST', `/stays/${s.id}/leave`, { method: b.dataset.pay, expected: q.cents }); }
     catch (e) {
@@ -195,7 +199,7 @@ async function moneyView() {
   const m = await api('GET', '/money'); cur = m.currency;
   const kinds = [['cash', 'Cash'], ['card', 'Card'], ['bank', 'Bank transfer']], sum = d => d.cash + d.card + d.bank;
   const max = Math.max(1, ...m.week.map(d => kinds.reduce((a, [k]) => a + Math.max(0, d[k]), 0))), total = m.week.reduce((a, d) => a + sum(d), 0);
-  const label = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const label = d => I18n.date(new Date(d + 'T12:00'), { weekday: 'short', day: 'numeric', month: 'short' });
   const split = x => `Cash ${money(x.cash)}, card ${money(x.card)}, bank ${money(x.bank)}`;
   return () => frame(`<h1>${money(total)} in 7 days</h1><p style="margin-top:8px;font-weight:600">Payments received, less refunds</p>`, `${m.units.length > 1 ? `<section><h2>Each business, 7 days</h2>${m.units.map(u => `<div class="row"><span><b>${esc(u.name)}</b><small>${split(u)}</small></span><em>${money(sum(u))}</em></div>`).join('')}</section>` : ''}
     <section><h2>Each day</h2>${m.week.map(d => `<div class="day"><span>${esc(label(d.day))}</span><div>${kinds.map(([k]) => `<i style="width:${Math.max(0, d[k]) / max * 100}%"></i>`).join('')}</div><b>${money(sum(d))}</b></div>`).join('')}
@@ -236,10 +240,11 @@ async function more() {
   const units = await api('GET', '/units'), p = can('parking.setup') ? await api('GET', '/parking') : null; if (p) cur = p.currency;
   return () => {
     const tier = r => `<div class="tier"><label>From day<input class="d" type="number" inputmode="numeric" min="1" max="366" value="${r ? Number(r.min_days) : ''}" required></label><label>${esc(cur)} per day<input class="c" type="number" inputmode="decimal" min="0" step="0.01" value="${r ? r.day_cents / 100 : ''}" required></label><button type="button" aria-label="Remove this price">×</button></div>`;
-    frame(`<h1>${esc(units[0]?.location || 'Park & Go')}</h1>`, `<section><h2>Businesses</h2>${units.map(u => `<div class="row"><span><b>${esc(u.name)}</b><small>${Number(u.staff)} staff</small></span><em class="${u.live ? '' : 'dim'}">${u.live ? 'Working now' : 'Screens come next'}</em></div>`).join('')}</section>
+    frame(`<h1>${esc(units[0]?.location || 'Park & Go')}</h1>`, `<section><h2>Language</h2>${I18n.picker()}</section><section><h2>Businesses</h2>${units.map(u => `<div class="row"><span><b>${esc(u.name)}</b><small>${Number(u.staff)} staff</small></span><em class="${u.live ? '' : 'dim'}">${u.live ? 'Working now' : 'Screens come next'}</em></div>`).join('')}</section>
       ${p ? `<section><h2>Parking spaces and prices</h2><form id="setup"><label>Number of spaces<input id="cap" type="number" inputmode="numeric" min="1" max="5000" value="${Number(p.capacity)}" required></label>
         <div><div id="tiers">${p.rates.map(tier).join('')}</div><button type="button" id="plus">Add a price</button></div><p class="err" role="alert"></p><button class="go">Save spaces and prices</button></form></section>` : ''}
       ${window.DEMO ? '' : `<section><h2>Your password</h2><form id="pw"><label>Current password<input id="current" name="current" type="password" autocomplete="current-password" required></label><label>New password (8 characters or more)<input id="next" name="next" type="password" autocomplete="new-password" minlength="8" required></label><p class="err" role="alert"></p><button>Change password</button></form></section>`}`);
+    I18n.bind(() => show('more'));
     if (p) {
       $('#plus').onclick = () => $('#tiers').insertAdjacentHTML('beforeend', tier());
       $('#tiers').onclick = e => { if (e.target.closest('button')) e.target.closest('.tier').remove(); };

@@ -41,7 +41,7 @@ const seen = r => r.rank > role(who).rank && (!myKind() || r.unit_kind === myKin
 const full = s => ({ ...s, role: role(s.role_key).name, rank: role(s.role_key).rank, unit: U.find(u => u[0] === role(s.role_key).unit_kind)?.[1] || null });
 const parked = () => db.stays.filter(s => s.status === 'parked');
 const free = () => { for (let i = 1; i <= db.capacity; i++) if (!parked().some(s => s.space === i)) return i; fail('The car park is full.'); };
-const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)', energy_manager: 'Rea (sample)', charger_support: 'Eva (sample)', charger_technician: 'Taulant (sample)', shop_manager: 'Lori (sample)', shop_seller: 'Dona (sample)' };
+const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_supervisor: 'Edon (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_shift: 'Gent (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)', energy_manager: 'Rea (sample)', energy_shift: 'Ina (sample)', charger_support: 'Eva (sample)', charger_technician: 'Taulant (sample)', shop_manager: 'Lori (sample)', shop_shift: 'Niko (sample)', shop_seller: 'Dona (sample)' };
 async function api(method, url, b = {}) {
   const [p, qs] = url.split('?'), q = new URLSearchParams(qs), m = p.match(/^\/(stays|staff)\/(\d+)(?:\/(\w+))?$/), now = new Date();
   if (p === '/me') { if (!who) fail('Please log in.'); const r = role(who); return { name: ME[who], role: r.name, rank: r.rank, perms: r.perms }; }
@@ -206,7 +206,7 @@ const ticket = (items, method, seller, cash) => { const total = items.reduce((a,
 function shop(method, p, b) {
   has('shop.view'); const [, kind, id, act] = p.match(/^\/shop(?:\/(\w+))?(?:\/(\d+))?(?:\/(\w+))?$/), perms = role(who).perms, costs = perms.includes('shop.cost'), g = db.goods.find(x => x.id == id);
   const mv = (x, qty, k, note = '') => { x.stock += qty; x.moves.unshift({ qty, kind: k, note, at: new Date().toISOString(), name: ME[who] }); };
-  if (!kind) return { currency: 'EUR', products: db.goods.filter(x => x.active).map(({ moves, cost_cents, ...x }) => ({ ...x, ...(costs ? { cost_cents } : {}) })).sort((x, y) => x.category === y.category ? 0 : x.category < y.category ? -1 : 1), sales: db.tickets.map(({ lines, ...s }) => ({ ...s })), closes: db.closes.filter(c => costs || c.staff === who).slice(0, 10), suppliers: db.suppliers,
+  if (!kind) return { currency: 'EUR', products: db.goods.filter(x => x.active).map(({ moves, cost_cents, ...x }) => ({ ...x, ...(costs ? { cost_cents } : {}) })).sort((x, y) => x.category === y.category ? 0 : x.category < y.category ? -1 : 1), sales: db.tickets.map(({ lines, ...s }) => ({ ...s })), closes: db.closes.filter(c => costs || perms.includes('shop.counts') || c.staff === who).slice(0, 10), suppliers: db.suppliers,
     month_profit: costs ? 84250 + db.tickets.filter(s => !s.cancelled).reduce((a, s) => a + s.lines.reduce((n, x) => n + x.qty * (x.g.price_cents - x.g.cost_cents), 0), 0) : undefined };
   if (kind === 'sales' && !id) { has('shop.sell'); const l = b.items.map(x => ({ g: db.goods.find(y => y.id === x.id), qty: x.qty })); l.forEach(x => { if (x.g.stock < x.qty) fail(`Only ${x.g.stock} of ${x.g.name} in stock. If you have more, ask your manager to correct it.`); }); l.forEach(x => mv(x.g, -x.qty, 'sale')); return ticket(l, b.method, ME[who], who); }
   if (kind === 'close') { has('shop.sell'); const l = db.tickets.filter(s => s.cash === who && !s.counted); if (!l.length) fail('You have no sales since your last cash count.'); l.forEach(s => s.counted = true); const c = { staff: who, name: ME[who], at: new Date().toISOString(), note: b.note, counted_cents: b.counted_cents, expected_cents: l.filter(s => s.method === 'cash' && !s.cancelled).reduce((a, s) => a + s.total_cents, 0) }; db.closes.unshift(c); return { ...c }; }
@@ -221,9 +221,11 @@ function shop(method, p, b) {
 }
 function login(root, start) {
   root.innerHTML = `<div class="login"><div class="wrap"><div class="head"><div class="p">P</div><h1>Park &amp; Go<br>staff app</h1></div>
+    ${I18n.picker()}
     <p style="margin-bottom:16px;font-weight:600">Choose who you are, to see what each person sees.</p>
     <div class="acts pair">${Object.keys(ME).map(k => `<button class="dark" data-k="${k}">${role(k).name}</button>`).join('')}</div>
     <p style="margin-top:18px">Preview with sample cars, people and prices. Changes disappear when you close or reload the page.</p></div></div>`;
+  I18n.bind(() => login(root, start));
   root.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { who = b.dataset.k; start(); });
 }
 window.DEMO = { api, login };

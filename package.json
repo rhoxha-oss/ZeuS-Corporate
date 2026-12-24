@@ -15,5 +15,8 @@
   "dependencies": {
     "express": "^5.3.0",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2"
   }
 }

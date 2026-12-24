@@ -15,7 +15,7 @@ window.Showroom = ({ api, can, money, when, local, esc, frame, openSheet, onSubm
   const pic = c => { const [b, w] = SHAPE[c.body] || SHAPE.Sedan;
     return `<svg class="car" viewBox="0 0 98 42" aria-hidden="true"><path d="${b}" fill="${COLORS[c.color] || '#888'}" stroke="#17191b" stroke-width="1.5"/><path d="${w}" fill="#c9dcea" stroke="#17191b"/><g fill="#17191b"><circle cx="23" cy="33" r="7.5"/><circle cx="74" cy="33" r="7.5"/></g><g fill="#d5d8da"><circle cx="23" cy="33" r="3.5"/><circle cx="74" cy="33" r="3.5"/></g></svg>`; };
   const title = c => `${c.make} ${c.model}`;
-  const facts = c => `${Number(c.year)}, ${Number(c.km).toLocaleString('en-GB')} km, ${c.fuel}`;
+  const facts = c => `${Number(c.year)}, ${Number(c.km).toLocaleString(I18n.locale())} km, ${c.fuel}`;
   const left = c => c.sale.price_cents - c.sale.paid_cents;
   const cents = v => Math.round(Number(v) * 100);
   const euro = c => c === undefined || c === null ? '' : c / 100;

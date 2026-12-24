@@ -24,13 +24,13 @@ module.exports = (app, { need, unitOf, Fail, log, text, id }) => {
   };
 
   app.get('/api/shop', need('shop.view'), async (req, res) => {
-    const u = await shop(req), costs = req.me.perms.includes('shop.cost'), boss = req.me.perms.includes('shop.manage') || costs, a = [u.id, u.timezone];
+    const u = await shop(req), costs = req.me.perms.includes('shop.cost'), boss = req.me.perms.includes('shop.manage') || costs, all = req.me.perms.includes('shop.counts'), a = [u.id, u.timezone];
     const today = `(s.sold_at at time zone $2)::date=(now() at time zone $2)::date`;
     const [list, sales, closes] = await Promise.all([
       pool.query(`select id,name,category,barcode,price_cents,stock,low_at,adult${costs ? ',cost_cents' : ''} from products where unit_id=$1 and active order by category,lower(name)`, [u.id]),
       pool.query(`select s.id,s.sold_at,s.total_cents,s.method,s.cancelled,w.name seller,(select string_agg(i.qty||' x '||i.name, ', ' order by i.id) from shop_sale_items i where i.sale_id=s.id) items
         from shop_sales s join staff w on w.id=s.sold_by where s.unit_id=$1 and ${today} order by s.id desc`, a),
-      pool.query(`select c.at,c.expected_cents,c.counted_cents,c.note,w.name from cash_counts c join staff w on w.id=c.staff_id where c.unit_id=$1 ${boss ? '' : 'and c.staff_id=$2'} order by c.id desc limit 10`, boss ? [u.id] : [u.id, req.me.id]),
+      pool.query(`select c.at,c.expected_cents,c.counted_cents,c.note,w.name from cash_counts c join staff w on w.id=c.staff_id where c.unit_id=$1 ${all ? '' : 'and c.staff_id=$2'} order by c.id desc limit 10`, all ? [u.id] : [u.id, req.me.id]),
     ]);
     const out = { currency: u.currency, products: list.rows, sales: sales.rows, closes: closes.rows };
     if (costs) out.month_profit = (await pool.query(`select coalesce(sum(i.qty*(i.price_cents-i.cost_cents)),0)::float8 n from shop_sale_items i join shop_sales s on s.id=i.sale_id

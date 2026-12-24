@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { pool, setup, hashPassword } = require('../db');
 let srv, base;
 const PW = 'test-pass-1', who = {};
-const people = { ceo: 'ceo', boss: 'shop_manager', sell: 'shop_seller', two: 'shop_seller', wash: 'wash_supervisor', money: 'finance_head' };
+const people = { ceo: 'ceo', boss: 'shop_manager', sell: 'shop_seller', two: 'shop_seller', shift: 'shop_shift', wash: 'wash_supervisor', money: 'finance_head' };
 const call = async (n, method, path, body) => {
   const r = await fetch(base + '/api' + path, { method, headers: { 'content-type': 'application/json', cookie: who[n] || '' }, body: body && JSON.stringify(body) });
   if (r.headers.get('set-cookie')) who[n] = r.headers.get('set-cookie').split(';')[0];
@@ -80,4 +80,6 @@ test('cash count: only my own cash, since my last count', async () => {
   await sell('sell', [{ id: b, qty: 1 }], 100);
   assert.equal((await c('sell', 100)).body.expected_cents, 100);
   assert.equal((await get('two')).closes.length, 0); assert.equal((await get('boss')).closes.length, 2);
+  const shift = await get('shift'); assert.equal(shift.closes.length, 2, 'the shift supervisor sees every count'); assert.ok(!('cost_cents' in shift.products[0]) && !shift.suppliers);
+  assert.equal(await st('shift', 'POST', '/shop/products', P), 403);
 });

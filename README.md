@@ -38,6 +38,7 @@ TEST_DATABASE_URL=postgres://localhost/business_app_test npm test
 - `db/schema.sql`: tables. `db/structure.js`: businesses, staff roles, starting prices
 - `app.js`: server, permission checks, parking, money and staff. `showroom.js`, `offices.js`, `wash.js`, `energy.js`, `shop.js`: one file per business
 - `invoicing.js`: makes rent invoices on the 1st (due on the 5th) and each company's wash invoice when the month is over. `server.js` runs it every hour
+- `public/i18n.js`: Albanian and Italian. Each person picks a language on the login page or under More. Every new text needs a line here; the tests check it.
 - `public/`: phone screens. `public/rules.js`: price rules used by both sides
 
 ## Known limits

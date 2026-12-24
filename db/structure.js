@@ -17,31 +17,34 @@ const C = { view: 'showroom.view', sell: 'showroom.sell', papers: 'showroom.pape
 const O = { view: 'offices.view', pay: 'offices.pay', manage: 'offices.manage' };
 const W = { view: 'wash.view', work: 'wash.work', pay: 'wash.pay', manage: 'wash.manage' };
 const E = { view: 'energy.view', serve: 'energy.serve', fix: 'energy.fix', manage: 'energy.manage' };
-const S = { view: 'shop.view', sell: 'shop.sell', cost: 'shop.cost', manage: 'shop.manage' };
+const S = { view: 'shop.view', sell: 'shop.sell', cost: 'shop.cost', counts: 'shop.counts', manage: 'shop.manage' };
 const parkingAll = Object.values(P);
 const showroomAll = [...Object.values(C), P.money, P.staff];
 const all = [...new Set([...parkingAll, ...showroomAll, ...Object.values(O), ...Object.values(W), ...Object.values(E), ...Object.values(S)])];
 // [key, name, rank, unit kind, reports to, permissions]
 const roles = [
   ['ceo', 'CEO', 0, null, null, all],
-  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money, C.view, C.cost, O.view, O.pay, W.view, E.view, S.view, S.cost]],
+  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money, C.view, C.cost, O.view, O.pay, W.view, E.view, S.view, S.cost, S.counts]],
   ['hr_head', 'Head of HR', 10, null, 'ceo', [P.staff]],
   ['location_manager', 'Location manager', 20, null, 'ceo', all],
   ['parking_manager', 'Parking manager', 30, 'parking', 'location_manager', parkingAll],
-  ['parking_supervisor', 'Shift supervisor', 40, 'parking', 'parking_manager', [P.view, P.gate, P.pay]],
+  ['parking_supervisor', 'Parking shift supervisor', 40, 'parking', 'parking_manager', [P.view, P.gate, P.pay]],
   ['parking_cashier', 'Parking cashier', 50, 'parking', 'parking_supervisor', [P.view, P.gate, P.pay]],
   ['gate_attendant', 'Gate attendant', 50, 'parking', 'parking_supervisor', [P.view, P.gate]],
   ['shuttle_driver', 'Shuttle driver', 50, 'parking', 'parking_supervisor', [P.view]],
   ['property_manager', 'Property manager', 30, 'offices', 'location_manager', [...Object.values(O), P.money, P.staff]],
   ['billing_officer', 'Contracts and billing officer', 50, 'offices', 'property_manager', [O.view, O.pay]],
   ['energy_manager', 'Energy manager', 30, 'energy', 'location_manager', [...Object.values(E), P.money, P.staff]],
-  ['charger_technician', 'Charger technician', 50, 'energy', 'energy_manager', [E.view, E.fix]],
-  ['charger_support', 'Customer support', 50, 'energy', 'energy_manager', [E.view, E.serve]],
-  ['wash_supervisor', 'Car wash supervisor', 30, 'wash', 'location_manager', [...Object.values(W), P.money, P.staff]],
-  ['washer', 'Washer', 50, 'wash', 'wash_supervisor', [W.view, W.work]],
-  ['wash_cashier', 'Car wash cashier', 50, 'wash', 'wash_supervisor', [W.view, W.pay]],
+  ['energy_shift', 'EV charging shift supervisor', 40, 'energy', 'energy_manager', [E.view, E.serve, E.fix]],
+  ['charger_technician', 'Charger technician', 50, 'energy', 'energy_shift', [E.view, E.fix]],
+  ['charger_support', 'Customer support', 50, 'energy', 'energy_shift', [E.view, E.serve]],
+  ['wash_supervisor', 'Car wash manager', 30, 'wash', 'location_manager', [...Object.values(W), P.money, P.staff]],
+  ['wash_shift', 'Car wash shift supervisor', 40, 'wash', 'wash_supervisor', [W.view, W.work, W.pay]],
+  ['washer', 'Washer', 50, 'wash', 'wash_shift', [W.view, W.work]],
+  ['wash_cashier', 'Car wash cashier', 50, 'wash', 'wash_shift', [W.view, W.pay]],
   ['shop_manager', 'Shop manager', 30, 'shop', 'location_manager', [...Object.values(S), P.money, P.staff]],
-  ['shop_seller', 'Shop seller', 50, 'shop', 'shop_manager', [S.view, S.sell]],
+  ['shop_shift', 'Shop shift supervisor', 40, 'shop', 'shop_manager', [S.view, S.sell, S.counts]],
+  ['shop_seller', 'Shop seller', 50, 'shop', 'shop_shift', [S.view, S.sell]],
   ['sales_manager', 'Sales manager', 30, 'showroom', 'location_manager', showroomAll],
   ['salesperson', 'Salesperson', 50, 'showroom', 'sales_manager', [C.view, C.sell]],
   ['paperwork_officer', 'Paperwork officer', 50, 'showroom', 'sales_manager', [C.view, C.papers]],

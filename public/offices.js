@@ -4,8 +4,8 @@ window.Offices = ({ api, can, money, when, local, esc, frame, openSheet, onSubmi
   const HOW = '<option value="bank">Bank transfer</option><option value="cash">Cash</option><option value="card">Card</option>';
   const NAMES = { cash: 'Cash', card: 'Card', bank: 'Bank transfer' };
   let d, tab = 'open';
-  const date = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  const monthOf = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const date = s => I18n.date(new Date(s + 'T12:00'), { day: 'numeric', month: 'short', year: 'numeric' });
+  const monthOf = s => I18n.date(new Date(s + 'T12:00'), { month: 'long', year: 'numeric' });
   const cents = v => Math.round(Number(v) * 100), left = i => i.total_cents - i.paid_cents, sum = l => l.reduce((a, i) => a + left(i), 0);
   const today = () => local(new Date()).slice(0, 10);
   const now = office => { const l = d.leases.filter(x => x.office === office); return l.find(x => x.first_month <= today()) || l[0]; };

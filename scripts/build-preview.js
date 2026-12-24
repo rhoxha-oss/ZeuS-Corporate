@@ -3,7 +3,7 @@ const fs = require('node:fs'), path = require('node:path');
 const at = (...p) => path.join(__dirname, '..', ...p);
 const { roles } = require('../db/structure');
 fs.mkdirSync(at('preview'), { recursive: true });
-for (const f of ['app.js', 'showroom.js', 'offices.js', 'wash.js', 'energy.js', 'shop.js', 'rules.js', 'style.css']) fs.copyFileSync(at('public', f), at('preview', f));
+for (const f of ['i18n.js', 'app.js', 'showroom.js', 'offices.js', 'wash.js', 'energy.js', 'shop.js', 'rules.js', 'style.css']) fs.copyFileSync(at('public', f), at('preview', f));
 const list = roles.map(([key, name, rank, unit_kind, reports_to, perms]) => ({ key, name, rank, unit_kind, reports_to, perms }));
 fs.writeFileSync(at('preview/demo.js'), fs.readFileSync(at('scripts/demo.js'), 'utf8').replace('/*ROLES*/[]', () => JSON.stringify(list)));
 fs.writeFileSync(at('preview/index.html'), fs.readFileSync(at('public/index.html'), 'utf8')

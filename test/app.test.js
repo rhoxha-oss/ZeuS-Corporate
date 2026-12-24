@@ -72,7 +72,7 @@ test('parking: arrive, pay, leave', async () => {
   assert.equal((await gate('GET', '/api/parking')).body.income_today, undefined);
   assert.equal((await gate('GET', '/api/money')).status, 403);
   const m = (await mgr('GET', '/api/money')).body;
-  assert.equal(m.week.length, 7); assert.equal(m.week[6].cash, 1000); assert.deepEqual(m.people, [{ name: 'Cashier', cash: 1000, card: 0 }]);
+  assert.equal(m.week.length, 7); assert.equal(m.week[6].cash, 1000); assert.deepEqual(m.people, [{ name: 'Cashier', cash: 1000, card: 0, bank: 0 }]);
 });
 test('parking: never overbooked, even at the same moment', async () => {
   assert.equal((await gate('PUT', '/api/parking', { capacity: 2, rates: [{ min_days: 1, day_cents: 1 }] })).status, 403);

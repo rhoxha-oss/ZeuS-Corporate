@@ -8,19 +8,22 @@ const units = [
   ['energy', 'Solar and EV charging', false, null],
   ['wash', 'Car wash', false, null],
   ['shop', 'Tobacco shop', false, null],
-  ['showroom', 'Car showroom', false, null],
+  ['showroom', 'Car showroom', true, null],
   ['maintenance', 'Maintenance', false, null],
 ];
 
 const P = { view: 'parking.view', gate: 'parking.gate', pay: 'parking.pay', setup: 'parking.setup', money: 'money.view', staff: 'staff.manage' };
-const all = Object.values(P);
+const C = { view: 'showroom.view', sell: 'showroom.sell', papers: 'showroom.papers', cost: 'showroom.cost', manage: 'showroom.manage' };
+const parkingAll = Object.values(P);
+const showroomAll = [...Object.values(C), P.money, P.staff];
+const all = [...new Set([...parkingAll, ...showroomAll])];
 // [key, name, rank, unit kind, reports to, permissions]
 const roles = [
   ['ceo', 'CEO', 0, null, null, all],
-  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money]],
+  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money, C.view, C.cost]],
   ['hr_head', 'Head of HR', 10, null, 'ceo', [P.staff]],
   ['location_manager', 'Location manager', 20, null, 'ceo', all],
-  ['parking_manager', 'Parking manager', 30, 'parking', 'location_manager', all],
+  ['parking_manager', 'Parking manager', 30, 'parking', 'location_manager', parkingAll],
   ['parking_supervisor', 'Shift supervisor', 40, 'parking', 'parking_manager', [P.view, P.gate, P.pay]],
   ['parking_cashier', 'Parking cashier', 50, 'parking', 'parking_supervisor', [P.view, P.gate, P.pay]],
   ['gate_attendant', 'Gate attendant', 50, 'parking', 'parking_supervisor', [P.view, P.gate]],
@@ -35,9 +38,9 @@ const roles = [
   ['wash_cashier', 'Car wash cashier', 50, 'wash', 'wash_supervisor', []],
   ['shop_manager', 'Shop manager', 30, 'shop', 'location_manager', [P.staff]],
   ['shop_seller', 'Shop seller', 50, 'shop', 'shop_manager', []],
-  ['sales_manager', 'Sales manager', 30, 'showroom', 'location_manager', [P.staff]],
-  ['salesperson', 'Salesperson', 50, 'showroom', 'sales_manager', []],
-  ['paperwork_officer', 'Paperwork officer', 50, 'showroom', 'sales_manager', []],
+  ['sales_manager', 'Sales manager', 30, 'showroom', 'location_manager', showroomAll],
+  ['salesperson', 'Salesperson', 50, 'showroom', 'sales_manager', [C.view, C.sell]],
+  ['paperwork_officer', 'Paperwork officer', 50, 'showroom', 'sales_manager', [C.view, C.papers]],
   ['maintenance_manager', 'Maintenance manager', 30, 'maintenance', 'location_manager', [P.staff]],
   ['mechanic', 'Mechanic', 50, 'maintenance', 'maintenance_manager', []],
   ['electrician', 'Electrician', 50, 'maintenance', 'maintenance_manager', []],

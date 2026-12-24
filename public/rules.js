@@ -13,6 +13,11 @@
     const p = String(s || '').replace(/[\s().-]/g, '').replace(/^00/, '+');
     return /^\+\d{8,15}$/.test(p) ? p : '';
   }
-  const api = { days, price, cleanPlate, cleanPhone };
+  // Everything that must be ready before a sold car leaves the showroom.
+  const PAPERS = [['contract', 'Contract signed'], ['id', 'Customer ID checked'], ['invoice', 'Invoice given'], ['ownership', 'Ownership transferred'], ['insurance', 'Insurance ready']];
+  const FUELS = ['Diesel', 'Petrol', 'Hybrid', 'Electric', 'LPG'];
+  const BODIES = ['Hatchback', 'Sedan', 'SUV', 'Van'];
+  const COLORS = { Black: '#26282b', White: '#f7f7f4', Silver: '#b4b9be', Grey: '#6d7378', Blue: '#1f5fae', Red: '#c4210f', Green: '#2f6b46', Brown: '#74503a' };
+  const api = { PAPERS, FUELS, BODIES, COLORS, days, price, cleanPlate, cleanPhone };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

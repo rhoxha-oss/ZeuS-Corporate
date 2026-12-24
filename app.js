@@ -88,13 +88,14 @@ app.get('/api/units', async (req, res) => {
 });
 
 // ---------- parking ----------
-// One car park for now. When another location gets parking, let the caller choose which.
-async function carPark(req, db = pool, lock = '') {
-  const u = (await db.query(`select u.id,u.name,u.capacity,l.timezone,l.currency from units u join locations l on l.id=u.location_id
-    where u.kind='parking' and u.live and ${inScope} order by u.id limit 1 ${lock}`, [req.me.location_id, req.me.unit_id])).rows[0];
-  if (!u) throw new Fail(403, 'You do not work in parking.');
+// One unit of each kind for now. When a second location gets one, let the caller choose which.
+async function unitOf(req, kind, db = pool, lock = '') {
+  const u = (await db.query(`select u.id,u.name,u.capacity,u.location_id,l.timezone,l.currency from units u join locations l on l.id=u.location_id
+    where u.kind=$3 and u.live and ${inScope} order by u.id limit 1 ${lock}`, [req.me.location_id, req.me.unit_id, kind])).rows[0];
+  if (!u) throw new Fail(403, 'You do not work in this business.');
   return u;
 }
+const carPark = (req, db, lock) => unitOf(req, 'parking', db, lock);
 const ratesOf = async (db, unit) => (await db.query('select min_days,day_cents from parking_rates where unit_id=$1 order by min_days', [unit])).rows;
 const STAY = `id,plate,customer_name,customer_phone,planned_from,planned_to,status,space,arrived_at,left_at`;
 
@@ -224,18 +225,22 @@ app.put('/api/parking', need('parking.setup'), async (req, res) => {
   res.json({ ok: true });
 });
 
+require('./showroom')(app, { need, unitOf, Fail, log, text, id });
+
+// ---------- money, for every business the person can see ----------
 app.get('/api/money', need('money.view'), async (req, res) => {
-  const p = await carPark(req);
-  const [week, people] = await Promise.all([
-    pool.query(`select to_char(d,'YYYY-MM-DD') as day, coalesce(sum(amount_cents) filter (where method='cash'),0)::int cash,
-        coalesce(sum(amount_cents) filter (where method='card'),0)::int card
-      from generate_series((now() at time zone $2)::date-6,(now() at time zone $2)::date,interval '1 day') d
-      left join payments x on x.unit_id=$1 and (x.taken_at at time zone $2)::date=d::date group by d order by d`, [p.id, p.timezone]),
-    pool.query(`select s.name, coalesce(sum(amount_cents) filter (where method='cash'),0)::int cash,
-        coalesce(sum(amount_cents) filter (where method='card'),0)::int card from payments x join staff s on s.id=x.taken_by
-      where x.unit_id=$1 and (taken_at at time zone $2)::date=(now() at time zone $2)::date group by s.id order by s.name`, [p.id, p.timezone]),
+  const L = (await pool.query(`select l.timezone,l.currency from units u join locations l on l.id=u.location_id where ${inScope} order by u.id limit 1`, [req.me.location_id, req.me.unit_id])).rows[0];
+  const by = ['cash', 'card', 'bank'].map(m => `coalesce(sum(x.amount_cents) filter (where x.method='${m}'),0)::float8 as ${m}`).join(',');
+  const args = [req.me.location_id, req.me.unit_id, L.timezone], today = '(now() at time zone $3)::date', day = '(x.taken_at at time zone $3)::date';
+  const [week, units, people] = await Promise.all([
+    pool.query(`select to_char(d,'YYYY-MM-DD') as day, ${by} from generate_series(${today}-6,${today},interval '1 day') d
+      left join (payments x join units u on u.id=x.unit_id and ${inScope}) on ${day}=d::date group by d order by d`, args),
+    pool.query(`select u.name, ${by} from units u left join payments x on x.unit_id=u.id and ${day}>${today}-7
+      where u.live and ${inScope} group by u.id order by u.id`, args),
+    pool.query(`select s.name, ${by} from payments x join staff s on s.id=x.taken_by join units u on u.id=x.unit_id
+      where ${inScope} and ${day}=${today} group by s.id order by s.name`, args),
   ]);
-  res.json({ currency: p.currency, week: week.rows, people: people.rows });
+  res.json({ currency: L.currency, week: week.rows, units: units.rows, people: people.rows });
 });
 
 // ---------- staff ----------

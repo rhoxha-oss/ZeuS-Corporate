@@ -53,15 +53,16 @@ async function start() {
 
 // ---------- frame ----------
 const tabs = () => [
-  can('parking.view') && ['today', 'Today'], can('parking.view') && ['cars', 'Cars'],
+  can('parking.view') && ['today', can('showroom.view') ? 'Parking' : 'Today'], can('parking.view') && !can('showroom.view') && ['cars', 'Cars'],
+  can('showroom.view') && ['showroom', 'Showroom'],
   can('money.view') && ['money', 'Money'], can('staff.manage') && ['staff', 'Staff'], ['more', 'More'],
 ].filter(Boolean);
-const views = { today, cars, money: moneyView, staff, more };
+const views = { today, cars, showroom: (...a) => showroomView(...a), money: moneyView, staff, more };
 let turn = 0;
 function frame(sign, body) {
   root.innerHTML = `<header class="sign"><div class="wrap"><div class="bar"><span>${esc(me.name)}, ${esc(me.role)}</span><button id="out">${window.DEMO ? 'Change role' : 'Log out'}</button></div>${sign}</div></header>
     <main class="wrap">${body}</main>
-    <nav aria-label="Main"><div class="wrap">${tabs().map(([k, n]) => `<button data-view="${k}" ${k === view ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</div></nav>`;
+    <nav aria-label="Main"><div class="wrap">${tabs().map(([k, n]) => `<button data-view="${k}" ${k === view || (k === 'today' && view === 'cars' && can('showroom.view')) ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</div></nav>`;
   $('#out').onclick = async () => { await api('POST', '/logout').catch(() => {}); me = null; login(); };
   root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
 }
@@ -88,9 +89,11 @@ async function today() {
       <div class="bays" role="img" aria-label="${p.parked.length} of ${p.capacity} spaces taken">${Array.from({ length: p.capacity }, (_, i) => { const x = bySpace.get(i + 1); return `<i class="${x ? x.overdue ? 'on late' : 'on' : ''}"></i>`; }).join('')}</div>
       <div class="key"><span>${p.parked.length} parked</span><span>${lateN} late, in red</span>${p.income_today === undefined ? '' : `<span>${money(p.income_today)} taken today</span>`}</div>`,
       `${can('parking.gate') ? '<div class="acts pair" style="margin:0 0 28px"><button class="go" id="gate">Car at the gate</button><button id="book">New booking</button></div>' : ''}
+      ${can('showroom.view') ? '<button id="all" style="width:100%;margin-bottom:28px">Find a car</button>' : ''}
       <section><h2>Leaving today (${p.leaving.length})</h2>${p.leaving.map(s => stayRow(s, leaves(s))).join('') || '<p class="empty">No more cars leave today.</p>'}</section>
       <section><h2>Arriving today (${p.arriving.length})</h2>${p.arriving.map(s => stayRow(s, arrives(s))).join('') || '<p class="empty">No more bookings arrive today.</p>'}</section>`);
     bindStays();
+    if ($('#all')) $('#all').onclick = () => show('cars');
     if ($('#gate')) { $('#gate').onclick = () => addCar(true); $('#book').onclick = () => addCar(false); }
   };
 }
@@ -166,12 +169,14 @@ function openStay(s) {
 // ---------- money ----------
 async function moneyView() {
   const m = await api('GET', '/money'); cur = m.currency;
-  const sum = d => d.cash + d.card, max = Math.max(1, ...m.week.map(sum)), total = m.week.reduce((a, d) => a + sum(d), 0);
+  const kinds = [['cash', 'Cash'], ['card', 'Card'], ['bank', 'Bank transfer']], sum = d => d.cash + d.card + d.bank;
+  const max = Math.max(1, ...m.week.map(d => kinds.reduce((a, [k]) => a + Math.max(0, d[k]), 0))), total = m.week.reduce((a, d) => a + sum(d), 0);
   const label = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  return () => frame(`<h1>${money(total)} in 7 days</h1><p style="margin-top:8px;font-weight:600">Parking payments</p>`, `<section><h2>Each day</h2>
-    ${m.week.map(d => `<div class="day"><span>${esc(label(d.day))}</span><div><i style="width:${d.cash / max * 100}%"></i><i style="width:${d.card / max * 100}%"></i></div><b>${money(sum(d))}</b></div>`).join('')}
-    <div class="key"><span class="swatch">Cash</span><span class="swatch card">Card</span></div></section>
-    <section><h2>Taken today, by person</h2>${m.people.map(x => `<div class="row"><span><b>${esc(x.name)}</b><small>Card ${money(x.card)}</small></span><em>${money(x.cash)} cash to hand in</em></div>`).join('') || '<p class="empty">No payments yet today.</p>'}</section>`);
+  const split = x => `Cash ${money(x.cash)}, card ${money(x.card)}, bank ${money(x.bank)}`;
+  return () => frame(`<h1>${money(total)} in 7 days</h1><p style="margin-top:8px;font-weight:600">Payments received, less refunds</p>`, `${m.units.length > 1 ? `<section><h2>Each business, 7 days</h2>${m.units.map(u => `<div class="row"><span><b>${esc(u.name)}</b><small>${split(u)}</small></span><em>${money(sum(u))}</em></div>`).join('')}</section>` : ''}
+    <section><h2>Each day</h2>${m.week.map(d => `<div class="day"><span>${esc(label(d.day))}</span><div>${kinds.map(([k]) => `<i style="width:${Math.max(0, d[k]) / max * 100}%"></i>`).join('')}</div><b>${money(sum(d))}</b></div>`).join('')}
+    <div class="key">${kinds.map(([k, n]) => `<span class="swatch ${k}">${n}</span>`).join('')}</div></section>
+    <section><h2>Taken today, by person</h2>${m.people.map(x => `<div class="row"><span><b>${esc(x.name)}</b><small>Card ${money(x.card)}, bank ${money(x.bank)}</small></span><em>${money(x.cash)} cash to hand in</em></div>`).join('') || '<p class="empty">No payments yet today.</p>'}</section>`);
 }
 
 // ---------- staff ----------
@@ -222,6 +227,7 @@ async function more() {
     if ($('#pw')) onSubmit($('#pw'), async d => { await api('POST', '/password', d); $('#pw').reset(); toast('Password changed'); });
   };
 }
+const showroomView = window.Showroom({ api, can, money, when, local, esc, frame, openSheet, onSubmit, run, done, show, sheet, root, setCur: c => cur = c });
 // Keep the board fresh while it is open, without interrupting a form.
 setInterval(() => { if (me && view === 'today' && !sheet.open && !document.hidden) { const y = scrollY; show('today').then(() => scrollTo(0, y)); } }, 60000);
 start();

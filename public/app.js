@@ -56,11 +56,11 @@ async function start() {
 }
 
 // ---------- frame ----------
-const BIZ = [['today', 'Parking', 'parking'], ['showroom', 'Car showroom', 'showroom'], ['offices', 'Rental offices', 'offices'], ['wash', 'Car wash', 'wash'], ['energy', 'Solar and EV charging', 'energy'], ['shop', 'Tobacco shop', 'shop']];
+const BIZ = [['today', 'Parking', 'parking'], ['showroom', 'Car showroom', 'showroom'], ['offices', 'Rental offices', 'offices'], ['wash', 'Car wash', 'wash'], ['energy', 'Solar and EV charging', 'energy'], ['shop', 'Tobacco shop', 'shop'], ['maintenance', 'Maintenance', 'maintenance']];
 const mine = () => BIZ.filter(b => can(b[2] + '.view')), many = () => mine().length > 1;
 // People with one business go straight to it. People with several get a home page.
 const tabs = () => [
-  ...(many() ? [['home', 'Home']] : mine().map(([k]) => [k, { today: 'Today', showroom: 'Showroom', offices: 'Offices', wash: 'Car wash', energy: 'Chargers', shop: 'Shop' }[k]])),
+  ...(many() ? [['home', 'Home']] : mine().map(([k]) => [k, { today: 'Today', showroom: 'Showroom', offices: 'Offices', wash: 'Car wash', energy: 'Chargers', shop: 'Shop', maintenance: 'Jobs' }[k]])),
   can('parking.view') && !many() && ['cars', 'Cars'],
   can('money.view') && ['money', 'Money'], can('staff.manage') && ['staff', 'Staff'], ['more', 'More'],
 ].filter(Boolean);
@@ -90,6 +90,7 @@ async function home() {
     wash: async () => { const d = await api('GET', '/wash'), c = s => d.washes.filter(x => x.status === s).length; return [n(c('waiting'), 'car waiting', 'cars waiting'), `${c('washing')} being washed, ${c('done')} finished`]; },
     energy: async () => { const d = await api('GET', '/energy'), on = d.chargers.filter(c => c.session).length, bad = d.chargers.filter(c => c.fault).length; return [n(d.chargers.filter(c => !c.session && !c.fault).length, 'charger free', 'chargers free'), `${on} charging, ${bad} broken`]; },
     shop: async () => { const d = await api('GET', '/shop'), l = d.sales.filter(s => !s.cancelled); cur = d.currency; return [`${money(l.reduce((a, s) => a + s.total_cents, 0))} sold today`, `${n(l.length, 'sale', 'sales')}, ${n(d.products.filter(p => p.stock <= p.low_at).length, 'product', 'products')} low in stock`]; },
+    maintenance: async () => { const d = await api('GET', '/maintenance'), u = d.jobs.filter(j => j.urgent).length; return [n(d.jobs.length, 'open job', 'open jobs'), `${u} urgent, ${d.jobs.filter(j => j.status === 'doing').length} being fixed`, u]; },
   };
   const list = await Promise.all(mine().map(async ([k, name]) => [k, name, ...await facts[k]()]));
   const m = can('money.view') ? await api('GET', '/money') : null, t = m && m.week.at(-1);
@@ -252,14 +253,15 @@ async function staff() {
 
 // ---------- more ----------
 async function more() {
-  const units = await api('GET', '/units'), p = can('parking.setup') ? await api('GET', '/parking') : null; if (p) cur = p.currency;
+  const units = await api('GET', '/units'), p = can('parking.setup') ? await api('GET', '/parking') : null, reported = await api('GET', '/jobs/mine').catch(() => null); if (p) cur = p.currency;
   return () => {
     const tier = r => `<div class="tier"><label>From day<input class="d" type="number" inputmode="numeric" min="1" max="366" value="${r ? Number(r.min_days) : ''}" required></label><label>${esc(cur)} per day<input class="c" type="number" inputmode="decimal" min="0" step="0.01" value="${r ? r.day_cents / 100 : ''}" required></label><button type="button" aria-label="Remove this price">×</button></div>`;
-    frame(`<h1>${esc(units[0]?.location || 'Park & Go')}</h1>`, `<section><h2>Language</h2>${I18n.picker()}</section><section><h2>Businesses</h2>${units.map(u => `<div class="row"><span><b>${esc(u.name)}</b><small>${Number(u.staff)} staff</small></span><em class="${u.live ? '' : 'dim'}">${u.live ? 'Working now' : 'Screens come next'}</em></div>`).join('')}</section>
+    frame(`<h1>${esc(units[0]?.location || 'Park & Go')}</h1>`, `${reported ? views.maintenance.mine(reported) : ''}<section><h2>Language</h2>${I18n.picker()}</section><section><h2>Businesses</h2>${units.map(u => `<div class="row"><span><b>${esc(u.name)}</b><small>${Number(u.staff)} staff</small></span><em class="${u.live ? '' : 'dim'}">${u.live ? 'Working now' : 'Screens come next'}</em></div>`).join('')}</section>
       ${p ? `<section><h2>Parking spaces and prices</h2><form id="setup"><label>Number of spaces<input id="cap" type="number" inputmode="numeric" min="1" max="5000" value="${Number(p.capacity)}" required></label>
         <div><div id="tiers">${p.rates.map(tier).join('')}</div><button type="button" id="plus">Add a price</button></div><p class="err" role="alert"></p><button class="go">Save spaces and prices</button></form></section>` : ''}
       ${window.DEMO ? '' : `<section><h2>Your password</h2><form id="pw"><label>Current password<input id="current" name="current" type="password" autocomplete="current-password" required></label><label>New password (8 characters or more)<input id="next" name="next" type="password" autocomplete="new-password" minlength="8" required></label><p class="err" role="alert"></p><button>Change password</button></form></section>`}`);
     I18n.bind(() => show('more'));
+    if ($('#report')) $('#report').onclick = views.maintenance.report;
     if (p) {
       $('#plus').onclick = () => $('#tiers').insertAdjacentHTML('beforeend', tier());
       $('#tiers').onclick = e => { if (e.target.closest('button')) e.target.closest('.tier').remove(); };
@@ -272,7 +274,7 @@ async function more() {
   };
 }
 const shared = { toast, api, can, money, when, local, esc, frame, openSheet, onSubmit, run, done, show, sheet, root, setCur: c => cur = c };
-Object.assign(views, { showroom: Showroom(shared), offices: Offices(shared), wash: Wash(shared), energy: Energy(shared), shop: Shop(shared) });
+Object.assign(views, { showroom: Showroom(shared), offices: Offices(shared), wash: Wash(shared), energy: Energy(shared), shop: Shop(shared), maintenance: Maintenance(shared) });
 // Keep the board fresh while it is open, without interrupting a form.
 setInterval(() => { if (me && ['home', 'today'].includes(view) && !sheet.open && !document.hidden) { const y = scrollY; show(view).then(() => scrollTo(0, y)); } }, 60000);
 start();

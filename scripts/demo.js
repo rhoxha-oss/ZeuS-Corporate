@@ -28,10 +28,10 @@ db.cars = [['Volkswagen', 'Golf', 2019, 92000, 'Diesel', 'Hatchback', 'Blue', 14
   .forEach(([id, customer, price, paid, papers]) => { db.cars[id - 1].sale = { id, customer, phone: '+1 555 012' + id, price_cents: price * 100, paid_cents: paid * 100, papers, seller: 'Blerta (sample)' }; });
 [[-3, 2000, 'card'], [-2, 14200, 'bank'], [-1, 16700, 'bank']].forEach(([d, n, m]) => db.pays.push({ day: new Date(t + d * DAY).toDateString(), by: 'Blerta (sample)', cash: 0, card: 0, bank: 0, [m]: n * 100, unit: 'showroom' }));
 db.drives = [{ id: 1, car_id: 3, at: at(.08), name: 'Sofia Costa', phone: '+1 555 0131' }, { id: 2, car_id: 1, at: at(1.1), name: 'John Miller', phone: '+1 555 0132' }];
-const U = [['parking', 'Parking', true], ['offices', 'Rental offices', true], ['energy', 'Solar and EV charging', true], ['wash', 'Car wash', true], ['shop', 'Tobacco shop', true], ['showroom', 'Car showroom', true], ['maintenance', 'Maintenance']];
+const U = [['parking', 'Parking', true], ['offices', 'Rental offices', true], ['energy', 'Solar and EV charging', true], ['wash', 'Car wash', true], ['shop', 'Tobacco shop', true], ['showroom', 'Car showroom', true], ['maintenance', 'Maintenance', true]];
 const ROLES = /*ROLES*/[];
 const role = k => ROLES.find(r => r.key === k);
-[['Sample manager', 'location_manager'], ['Genti (sample)', 'parking_manager'], ['Arta (sample)', 'parking_cashier'], ['Ilir (sample)', 'gate_attendant'], ['Dea (sample)', 'sales_manager'], ['Blerta (sample)', 'salesperson'], ['Andi (sample)', 'paperwork_officer'], ['Vera (sample)', 'property_manager'], ['Mira (sample)', 'wash_supervisor'], ['Lori (sample)', 'shop_manager'], ['Dona (sample)', 'shop_seller'], ['Rea (sample)', 'energy_manager'], ['Eva (sample)', 'charger_support'], ['Taulant (sample)', 'charger_technician'], ['Lira (sample)', 'wash_cashier'], ['Besnik (sample)', 'washer'], ['Sokol (sample)', 'electrician']]
+[['Sample manager', 'location_manager'], ['Genti (sample)', 'parking_manager'], ['Arta (sample)', 'parking_cashier'], ['Ilir (sample)', 'gate_attendant'], ['Dea (sample)', 'sales_manager'], ['Blerta (sample)', 'salesperson'], ['Andi (sample)', 'paperwork_officer'], ['Vera (sample)', 'property_manager'], ['Mira (sample)', 'wash_supervisor'], ['Lori (sample)', 'shop_manager'], ['Dona (sample)', 'shop_seller'], ['Rea (sample)', 'energy_manager'], ['Eva (sample)', 'charger_support'], ['Taulant (sample)', 'charger_technician'], ['Lira (sample)', 'wash_cashier'], ['Besnik (sample)', 'washer'], ['Sokol (sample)', 'electrician'], ['Agron (sample)', 'maintenance_manager'], ['Bujar (sample)', 'mechanic'], ['Zana (sample)', 'cleaner']]
   .forEach(([name, r], i) => db.staff.push({ id: i + 1, name, phone: '+1 555 010' + i, role_key: r, active: true }));
 let who = null;
 const fail = m => { throw new Error(m); };
@@ -42,7 +42,7 @@ const seen = r => r.rank > role(who).rank && (!myKind() || r.unit_kind === myKin
 const full = s => ({ ...s, role: role(s.role_key).name, rank: role(s.role_key).rank, unit: U.find(u => u[0] === role(s.role_key).unit_kind)?.[1] || null });
 const parked = () => db.stays.filter(s => s.status === 'parked');
 const free = () => { for (let i = 1; i <= db.capacity; i++) if (!parked().some(s => s.space === i)) return i; fail('The car park is full.'); };
-const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_supervisor: 'Edon (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_shift: 'Gent (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)', energy_manager: 'Rea (sample)', energy_shift: 'Ina (sample)', charger_support: 'Eva (sample)', charger_technician: 'Taulant (sample)', shop_manager: 'Lori (sample)', shop_shift: 'Niko (sample)', shop_seller: 'Dona (sample)' };
+const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_supervisor: 'Edon (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_shift: 'Gent (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)', energy_manager: 'Rea (sample)', energy_shift: 'Ina (sample)', charger_support: 'Eva (sample)', charger_technician: 'Taulant (sample)', shop_manager: 'Lori (sample)', shop_shift: 'Niko (sample)', shop_seller: 'Dona (sample)', maintenance_manager: 'Agron (sample)', mechanic: 'Bujar (sample)' };
 async function api(method, url, b = {}) {
   const [p, qs] = url.split('?'), q = new URLSearchParams(qs), m = p.match(/^\/(stays|staff)\/(\d+)(?:\/(\w+))?$/), now = new Date();
   if (p === '/me') { if (!who) fail('Please log in.'); const r = role(who); return { name: ME[who], role: r.name, rank: r.rank, perms: r.perms }; }
@@ -76,11 +76,12 @@ async function api(method, url, b = {}) {
     s.status = 'left'; s.left_at = now.toISOString(); s.payments = [{ cents: c, method: b.method, note: '', at: s.left_at, by: ME[who] }]; db.pays.push({ day: now.toDateString(), by: ME[who], cash: b.method === 'cash' ? c : 0, card: b.method === 'card' ? c : 0, bank: 0, unit: 'parking' }); return {}; }
   if (p === '/money') { has('money.view'); const add = l => l.reduce((a, x) => ({ cash: a.cash + x.cash, card: a.card + x.card, bank: a.bank + x.bank }), { cash: 0, card: 0, bank: 0 }), mine = db.pays.filter(x => !myKind() || x.unit === myKind());
     const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { day: [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'), ...add(mine.filter(x => x.day === d.toDateString())) }; });
-    const t = mine.filter(x => today(x.day)); return { currency: 'EUR', week, units: U.filter(u => u[2] && (!myKind() || u[0] === myKind())).map(([k, name]) => ({ name, ...add(mine.filter(x => x.unit === k)) })), people: [...new Set(t.map(x => x.by))].map(name => ({ name, ...add(t.filter(x => x.by === name)) })) }; }
+    const t = mine.filter(x => today(x.day)); return { currency: 'EUR', week, units: U.filter(u => u[2] && u[0] !== 'maintenance' && (!myKind() || u[0] === myKind())).map(([k, name]) => ({ name, ...add(mine.filter(x => x.unit === k)) })), people: [...new Set(t.map(x => x.by))].map(name => ({ name, ...add(t.filter(x => x.by === name)) })) }; }
   const sr = p.match(/^\/(showroom|cars|sales|drives)(?:\/(\d+))?(?:\/(\w+))?(?:\/(\d+))?$/);
   if (/^\/(wash|washes|offices|invoices|tenants|leases)(\/|$)/.test(p)) return rentals(method, p, q, b);
   if (/^\/(energy|chargers|charges)(\/|$)/.test(p)) return energy(method, p, b);
   if (/^\/shop(\/|$)/.test(p)) return shop(method, p, b);
+  if (/^\/(maintenance|jobs)(\/|$)/.test(p)) return maint(method, p, b);
   if (sr) return showroom(method, sr, b);
   has('staff.manage');
   if (p === '/roles') return ROLES.filter(seen);
@@ -222,6 +223,33 @@ function shop(method, p, b) {
   if (!(b.price_cents > 0)) fail('Check the price.'); if (db.goods.some(x => x !== g && x.active && (x.name.toLowerCase() === b.name.toLowerCase() || b.barcode && x.barcode === b.barcode))) fail('Another product has this name or barcode.');
   const f = { name: b.name, category: b.category || 'Other', barcode: b.barcode, price_cents: b.price_cents, low_at: b.low_at, adult: b.adult, active: b.active !== false };
   if (g) Object.assign(g, f); else { const x = { id: ++pid, ...f, cost_cents: b.cost_cents, stock: 0, moves: [] }; db.goods.push(x); if (b.stock) mv(x, b.stock, 'count', 'Starting stock'); } return {};
+}
+let jid = 0;
+const sid = n => db.staff.find(s => s.name === n)?.id ?? 0, by = n => ({ worker: n, assigned_to: sid(n) });
+const job = (title, place_unit, place, kind, reporter, o = {}) => ({ id: ++jid, title, place_unit, place, kind, reporter, urgent: false, status: 'open', created_at: at(-.2), started_at: null, done_at: null, done_note: '', cost_cents: 0, assigned_to: null, worker: null, ...o });
+db.jobs = [job('Barrier at exit 2 does not open', 'Parking', 'Exit 2', 'electric', 'Ilir (sample)', { urgent: true, created_at: at(-.02) }),
+  job('Pressure washer leaks water', 'Car wash', 'Bay 1', 'mechanic', 'Besnik (sample)', { status: 'doing', started_at: at(-.05), ...by('Bujar (sample)') }),
+  job('Light is out above spaces 40 to 48', 'Parking', 'Row D', 'electric', 'Genti (sample)', by('Sokol (sample)')),
+  job('Air conditioning is noisy', 'Rental offices', 'Office 5', 'mechanic', 'Vera (sample)', { created_at: at(-2.2) }),
+  job('Floor is wet near the entrance', 'Tobacco shop', '', 'cleaning', 'Dona (sample)', { created_at: at(-.04) }),
+  job('Shelf is broken', 'Tobacco shop', '', 'other', 'Dona (sample)', { status: 'done', created_at: at(-3), started_at: at(-2.1), done_at: at(-2), done_note: 'New brackets fitted', cost_cents: 1800, ...by('Bujar (sample)') }),
+  job('Cable holder is loose', 'Solar and EV charging', 'Charger 12', 'electric', 'Eva (sample)', { status: 'done', created_at: at(-5), started_at: at(-4.1), done_at: at(-4), done_note: 'Tightened the screws', ...by('Sokol (sample)') })];
+function maint(method, p, b) {
+  const [, top, id, act] = p.match(/^\/(maintenance|jobs)(?:\/(\w+))?(?:\/(\w+))?$/), now = new Date().toISOString(), me = sid(ME[who]), boss = role(who).perms.includes('maintenance.manage');
+  const places = U.filter(u => u[0] !== 'maintenance').map(([, name], i) => ({ id: i + 1, name })), copy = x => JSON.parse(JSON.stringify(x)), active = j => j.status === 'open' || j.status === 'doing';
+  if (top === 'maintenance') { has('maintenance.view'); return copy({ currency: 'EUR', me, jobs: db.jobs.filter(active).sort((a, z) => z.urgent - a.urgent || a.id - z.id), done: db.jobs.filter(j => !active(j)).sort((a, z) => (a.done_at < z.done_at ? 1 : -1)),
+    workers: boss ? db.staff.filter(s => s.active && role(s.role_key).unit_kind === 'maintenance').map(s => ({ id: s.id, name: s.name, role: role(s.role_key).name })) : undefined, month_cost: db.jobs.filter(j => j.status === 'done').reduce((a, j) => a + j.cost_cents, 0) }); }
+  if (id === 'mine') return copy({ jobs: db.jobs.filter(j => j.reporter === ME[who]).map(({ cost_cents, ...j }) => j).reverse(), places, my_place: places.find(x => x.name === U.find(u => u[0] === myKind())?.[1])?.id ?? null });
+  if (!id) { const title = String(b.title || '').trim(); if (title.length < 3) fail('Write what the problem is.'); if (db.jobs.some(j => active(j) && j.reporter === ME[who] && j.title.toLowerCase() === title.toLowerCase())) fail('You have already reported this. The team can see it.');
+    db.jobs.push(job(title, places.find(x => x.id === b.where)?.name || null, b.place.trim(), b.kind, ME[who], { urgent: b.urgent, created_at: now })); return {}; }
+  const j = db.jobs.find(x => x.id == id), others = () => { if (j.assigned_to && j.assigned_to !== me && !boss) fail('This job was given to someone else.'); };
+  if (act === 'start') { has('maintenance.work'); others(); Object.assign(j, { status: 'doing', started_at: now, assigned_to: me, worker: ME[who] }); return {}; }
+  if (act === 'finish') { has('maintenance.work'); others(); if (!b.note.trim()) fail('Write what you did.'); Object.assign(j, { status: 'done', done_at: now, started_at: j.started_at || now, done_note: b.note, cost_cents: b.cost_cents, ...(j.assigned_to ? {} : { assigned_to: me, worker: ME[who] }) }); return {}; }
+  has('maintenance.manage');
+  if (act === 'assign') { const w = db.staff.find(s => s.id === b.worker); Object.assign(j, { assigned_to: w?.id ?? null, worker: w?.name ?? null }); return {}; }
+  if (act === 'cancel') { if (!b.note.trim()) fail('Write the reason.'); Object.assign(j, { status: 'cancelled', done_at: now, done_note: b.note }); return {}; }
+  if (act === 'cost') { j.cost_cents = b.cost_cents; return {}; }
+  Object.assign(j, { status: 'open', done_at: null, started_at: null }); return {};
 }
 function login(root, start) {
   root.innerHTML = `<div class="login"><div class="wrap"><div class="head"><div class="p">P</div><h1>Park &amp; Go<br>staff app</h1></div>

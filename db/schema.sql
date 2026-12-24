@@ -370,6 +370,28 @@ create table if not exists cash_counts (
 );
 alter table payments add column if not exists shop_sale_id int references shop_sales;
 
+-- ---------- maintenance ----------
+-- Anyone on staff reports a problem; the maintenance team at that location fixes it.
+create table if not exists jobs (
+  id serial primary key,
+  unit_id int not null references units,     -- the maintenance team
+  where_unit int references units,           -- the business with the problem
+  place text not null default '',
+  title text not null,
+  kind text not null check (kind in ('mechanic','electric','cleaning','other')),
+  urgent boolean not null default false,
+  status text not null default 'open' check (status in ('open','doing','done','cancelled')),
+  reported_by int not null references staff,
+  assigned_to int references staff,
+  created_at timestamptz not null default now(),
+  started_at timestamptz,
+  done_at timestamptz,
+  done_note text not null default '',
+  cost_cents int not null default 0 check (cost_cents >= 0)   -- parts and outside work
+);
+create index if not exists jobs_by_status on jobs (unit_id, status);
+create unique index if not exists job_reported_once on jobs (reported_by, lower(title)) where status in ('open','doing');
+
 -- ---------- parking refunds ----------
 -- A stay is charged once, but can have refunds: negative payments, with the reason in note.
 alter table payments add column if not exists note text not null default '';

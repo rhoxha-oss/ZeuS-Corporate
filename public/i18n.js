@@ -766,6 +766,64 @@ Write the reason.|Shkruani arsyen.|Scrivi il motivo.
 A refund was just given. Close this and look again.|Sapo u bë një rimbursim. Mbylleni dhe shikoni përsëri.|È appena stato fatto un rimborso. Chiudi e guarda di nuovo.
 That is more than the customer paid.|Kjo është më shumë se sa pagoi klienti.|È più di quanto ha pagato il cliente.
 {0} cash given back|{0} cash të kthyera|{0} cash restituiti
+Jobs|Punët|Lavori
+open job|punë e hapur|lavoro aperto
+open jobs|punë të hapura|lavori aperti
+{0} open job|{0} punë e hapur|{0} lavoro aperto
+{0} open jobs|{0} punë të hapura|{0} lavori aperti
+{0} urgent, {1} being fixed|{0} urgjente, {1} në riparim|{0} urgenti, {1} in riparazione
+{0} urgent, in red|{0} urgjente, me të kuqe|{0} urgenti, in rosso
+{0} being fixed, in white|{0} në riparim, me të bardhë|{0} in riparazione, in bianco
+{0} spent this month|{0} të shpenzuara këtë muaj|{0} spesi questo mese
+To do ({0})|Për t'u bërë ({0})|Da fare ({0})
+My jobs ({0})|Punët e mia ({0})|I miei lavori ({0})
+Finished|Të mbaruara|Finiti
+No finished jobs yet.|Ende asnjë punë e mbaruar.|Ancora nessun lavoro finito.
+Nothing to do here.|Asgjë për të bërë këtu.|Niente da fare qui.
+Being fixed|Në riparim|In riparazione
+Fixed|Riparuar|Riparato
+Nobody yet|Ende askush|Ancora nessuno
+Urgent|Urgjente|Urgente
+Where|Ku|Dove
+Who should fix it|Kush duhet ta rregullojë|Chi deve ripararlo
+Reported by|Raportuar nga|Segnalato da
+Worker|Punonjësi|Addetto
+What was done|Çfarë u bë|Cosa è stato fatto
+Cost|Kostoja|Costo
+Start this job|Fillo këtë punë|Inizia questo lavoro
+Job is finished|Puna mbaroi|Lavoro finito
+What did you do|Çfarë bëtë|Cosa hai fatto
+Cost of parts and outside work (optional)|Kostoja e pjesëve dhe e punës nga jashtë (opsionale)|Costo di ricambi e lavori esterni (facoltativo)
+Give this job to|Jepja këtë punë|Assegna questo lavoro a
+Save worker|Ruaj punonjësin|Salva l'addetto
+Cancel this job|Anulo këtë punë|Annulla questo lavoro
+Correct the cost|Korrigjo koston|Correggi il costo
+Open this job again|Hape përsëri këtë punë|Riapri questo lavoro
+Tap again to open it|Shtyp përsëri për ta hapur|Tocca di nuovo per riaprirlo
+Job started|Puna filloi|Lavoro iniziato
+Job finished|Puna u mbarua|Lavoro terminato
+Worker saved|Punonjësi u ruajt|Addetto salvato
+Job cancelled|Puna u anulua|Lavoro annullato
+Job is open again|Puna u hap përsëri|Il lavoro è di nuovo aperto
+What is the problem|Cili është problemi|Qual è il problema
+Exact place (optional)|Vendi i saktë (opsionale)|Posto esatto (facoltativo)
+Charger 7, office 3|Karikuesi 7, zyra 3|Colonnina 7, ufficio 3
+Not sure|Nuk e di|Non lo so
+Urgent: it is dangerous or stops the work|Urgjente: është e rrezikshme ose ndalon punën|Urgente: è pericoloso o blocca il lavoro
+Send report|Dërgo raportin|Invia la segnalazione
+Reported. The maintenance team can see it.|U raportua. Ekipi i mirëmbajtjes e sheh.|Segnalato. La squadra di manutenzione lo vede.
+Problems you reported|Problemet që raportuat|Problemi che hai segnalato
+{0} days|{0} ditë|{0} giorni
+{0} h|{0} orë|{0} h
+Write what the problem is.|Shkruani cili është problemi.|Scrivi qual è il problema.
+Choose who should fix it.|Zgjidhni kush duhet ta rregullojë.|Scegli chi deve ripararlo.
+Choose where the problem is.|Zgjidhni ku është problemi.|Scegli dov'è il problema.
+You have already reported this. The team can see it.|E keni raportuar tashmë. Ekipi e sheh.|L'hai già segnalato. La squadra lo vede.
+This job was just changed. Close this and look again.|Kjo punë sapo ndryshoi. Mbylleni dhe shikoni përsëri.|Questo lavoro è appena cambiato. Chiudi e guarda di nuovo.
+This job was given to someone else.|Kjo punë iu dha dikujt tjetër.|Questo lavoro è stato assegnato a un altro.
+Write what you did.|Shkruani çfarë bëtë.|Scrivi cosa hai fatto.
+Check the cost.|Kontrolloni koston.|Controlla il costo.
+This person is not in the maintenance team.|Ky person nuk është në ekipin e mirëmbajtjes.|Questa persona non è nella squadra di manutenzione.
 Check the deposit.|Kontrolloni kaparin.|Controlla l'acconto.
 `;
 const LANGS = { en: ['English', 'en-GB'], sq: ['Shqip', 'it-IT'], it: ['Italiano', 'it-IT'] };

@@ -9,7 +9,7 @@ const units = [
   ['wash', 'Car wash', true, null],
   ['shop', 'Tobacco shop', true, null],
   ['showroom', 'Car showroom', true, null],
-  ['maintenance', 'Maintenance', false, null],
+  ['maintenance', 'Maintenance', true, null],
 ];
 
 const P = { view: 'parking.view', gate: 'parking.gate', pay: 'parking.pay', refund: 'parking.refund', setup: 'parking.setup', money: 'money.view', staff: 'staff.manage' };
@@ -18,13 +18,14 @@ const O = { view: 'offices.view', pay: 'offices.pay', manage: 'offices.manage' }
 const W = { view: 'wash.view', work: 'wash.work', pay: 'wash.pay', manage: 'wash.manage' };
 const E = { view: 'energy.view', serve: 'energy.serve', fix: 'energy.fix', manage: 'energy.manage' };
 const S = { view: 'shop.view', sell: 'shop.sell', cost: 'shop.cost', counts: 'shop.counts', manage: 'shop.manage' };
+const M = { view: 'maintenance.view', work: 'maintenance.work', manage: 'maintenance.manage' };
 const parkingAll = Object.values(P);
 const showroomAll = [...Object.values(C), P.money, P.staff];
-const all = [...new Set([...parkingAll, ...showroomAll, ...Object.values(O), ...Object.values(W), ...Object.values(E), ...Object.values(S)])];
+const all = [...new Set([...parkingAll, ...showroomAll, ...Object.values(O), ...Object.values(W), ...Object.values(E), ...Object.values(S), ...Object.values(M)])];
 // [key, name, rank, unit kind, reports to, permissions]
 const roles = [
   ['ceo', 'CEO', 0, null, null, all],
-  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money, C.view, C.cost, O.view, O.pay, W.view, E.view, S.view, S.cost, S.counts]],
+  ['finance_head', 'Head of finance', 10, null, 'ceo', [P.view, P.money, C.view, C.cost, O.view, O.pay, W.view, E.view, S.view, S.cost, S.counts, M.view]],
   ['hr_head', 'Head of HR', 10, null, 'ceo', [P.staff]],
   ['location_manager', 'Location manager', 20, null, 'ceo', all],
   ['parking_manager', 'Parking manager', 30, 'parking', 'location_manager', parkingAll],
@@ -48,10 +49,10 @@ const roles = [
   ['sales_manager', 'Sales manager', 30, 'showroom', 'location_manager', showroomAll],
   ['salesperson', 'Salesperson', 50, 'showroom', 'sales_manager', [C.view, C.sell]],
   ['paperwork_officer', 'Paperwork officer', 50, 'showroom', 'sales_manager', [C.view, C.papers]],
-  ['maintenance_manager', 'Maintenance manager', 30, 'maintenance', 'location_manager', [P.staff]],
-  ['mechanic', 'Mechanic', 50, 'maintenance', 'maintenance_manager', []],
-  ['electrician', 'Electrician', 50, 'maintenance', 'maintenance_manager', []],
-  ['cleaner', 'Cleaner', 50, 'maintenance', 'maintenance_manager', []],
+  ['maintenance_manager', 'Maintenance manager', 30, 'maintenance', 'location_manager', [...Object.values(M), P.staff]],
+  ['mechanic', 'Mechanic', 50, 'maintenance', 'maintenance_manager', [M.view, M.work]],
+  ['electrician', 'Electrician', 50, 'maintenance', 'maintenance_manager', [M.view, M.work]],
+  ['cleaner', 'Cleaner', 50, 'maintenance', 'maintenance_manager', [M.view, M.work]],
 ];
 
 // Placeholder prices: [from this many days, cents per day]. Managers change them in the app.

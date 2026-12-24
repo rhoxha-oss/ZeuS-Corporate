@@ -256,6 +256,7 @@ require('./wash')(app, helpers);
 require('./offices')(app, helpers);
 require('./energy')(app, helpers);
 require('./shop')(app, helpers);
+require('./maintenance')(app, helpers);
 
 // ---------- money, for every business the person can see ----------
 app.get('/api/money', need('money.view'), async (req, res) => {
@@ -266,7 +267,7 @@ app.get('/api/money', need('money.view'), async (req, res) => {
     pool.query(`select to_char(d,'YYYY-MM-DD') as day, ${by} from generate_series(${today}-6,${today},interval '1 day') d
       left join (payments x join units u on u.id=x.unit_id and ${inScope}) on ${day}=d::date group by d order by d`, args),
     pool.query(`select u.name, ${by} from units u left join payments x on x.unit_id=u.id and ${day}>${today}-7
-      where u.live and ${inScope} group by u.id order by u.id`, args),
+      where u.live and u.kind<>'maintenance' and ${inScope} group by u.id order by u.id`, args), // maintenance earns nothing
     pool.query(`select s.name, ${by} from payments x join staff s on s.id=x.taken_by join units u on u.id=x.unit_id
       where (${inScope} or s.unit_id=$2) and ${day}=${today} group by s.id order by s.name`, args),
   ]);

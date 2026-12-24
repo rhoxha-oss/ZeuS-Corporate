@@ -824,6 +824,97 @@ This job was given to someone else.|Kjo punë iu dha dikujt tjetër.|Questo lavo
 Write what you did.|Shkruani çfarë bëtë.|Scrivi cosa hai fatto.
 Check the cost.|Kontrolloni koston.|Controlla il costo.
 This person is not in the maintenance team.|Ky person nuk është në ekipin e mirëmbajtjes.|Questa persona non è nella squadra di manutenzione.
+Staff transport|Transporti i stafit|Trasporto dello staff
+Rides|Udhëtimet|Corse
+Transport coordinator|Koordinator i transportit|Coordinatore dei trasporti
+Staff driver|Shofer i stafit|Autista dello staff
+ride today|udhëtim sot|corsa oggi
+rides today|udhëtime sot|corse oggi
+{0} ride today|{0} udhëtim sot|{0} corsa oggi
+{0} rides today|{0} udhëtime sot|{0} corse oggi
+{0} passengers, {1} without a driver|{0} pasagjerë, {1} pa shofer|{0} passeggeri, {1} senza autista
+To work|Për në punë|Al lavoro
+Back home|Për në shtëpi|A casa
+Planned|Planifikuar|Pianificata
+On the road|Në rrugë|In viaggio
+Completed|Përfunduar|Completata
+On board|Në mjet|A bordo
+Not here|Nuk është këtu|Non c'è
+Day before|Dita para|Giorno prima
+Day after|Dita pas|Giorno dopo
+ride|udhëtim|corsa
+rides|udhëtime|corse
+{0} ride|{0} udhëtim|{0} corsa
+{0} rides|{0} udhëtime|{0} corse
+{0} passengers|{0} pasagjerë|{0} passeggeri
+{0} still need a ride|{0} ende pa udhëtim|{0} ancora senza corsa
+Plan a ride|Planifiko një udhëtim|Pianifica una corsa
+No driver yet|Ende pa shofer|Ancora senza autista
+{0} of {1} seats|{0} nga {1} vende|{0} posti su {1}
+No rides are planned for this day.|Asnjë udhëtim i planifikuar për këtë ditë.|Nessuna corsa pianificata per questo giorno.
+You have no rides on this day.|Nuk keni udhëtime këtë ditë.|Non hai corse in questo giorno.
+Staff who need transport ({0})|Stafi që ka nevojë për transport ({0})|Staff che ha bisogno di trasporto ({0})
+Nobody has asked for transport yet. Each person switches it on under More.|Askush nuk ka kërkuar ende transport. Secili e aktivizon te Më shumë.|Nessuno ha ancora chiesto il trasporto. Ognuno lo attiva in Altro.
+Nobody has asked for transport yet.|Askush nuk ka kërkuar ende transport.|Nessuno ha ancora chiesto il trasporto.
+Choose a person|Zgjidh një person|Scegli una persona
+No rides|Asnjë udhëtim|Nessuna corsa
+No ride to work|Pa udhëtim për në punë|Nessuna corsa per il lavoro
+No ride home|Pa udhëtim për në shtëpi|Nessuna corsa per casa
+Vehicle|Mjeti|Veicolo
+Driver|Shoferi|Autista
+Status|Gjendja|Stato
+Passengers ({0})|Pasagjerët ({0})|Passeggeri ({0})
+Call|Telefono|Chiama
+Map|Harta|Mappa
+No passengers yet.|Ende pa pasagjerë.|Ancora nessun passeggero.
+Start this ride|Fillo këtë udhëtim|Inizia questa corsa
+Ride is finished|Udhëtimi mbaroi|Corsa finita
+Change this ride|Ndrysho këtë udhëtim|Modifica questa corsa
+Copy to another day|Kopjo në një ditë tjetër|Copia in un altro giorno
+Cancel this ride|Anulo këtë udhëtim|Annulla questa corsa
+Ride finished|Udhëtimi u mbyll|Corsa terminata
+Ride cancelled|Udhëtimi u anulua|Corsa annullata
+Day|Dita|Giorno
+Direction|Drejtimi|Direzione
+The driver starts at|Shoferi niset në orën|L'autista parte alle
+Seats for passengers|Vende për pasagjerë|Posti per i passeggeri
+Van 1|Furgoni 1|Furgone 1
+Passengers and pickup times|Pasagjerët dhe oraret e marrjes|Passeggeri e orari di ritiro
+Pickup time|Ora e marrjes|Orario di ritiro
+Save ride|Ruaj udhëtimin|Salva la corsa
+Plan ride|Planifiko udhëtimin|Pianifica la corsa
+Ride saved|Udhëtimi u ruajt|Corsa salvata
+Ride planned|Udhëtimi u planifikua|Corsa pianificata
+The same vehicle, driver, passengers and times.|I njëjti mjet, shofer, pasagjerë dhe orare.|Stesso veicolo, autista, passeggeri e orari.
+Copy ride|Kopjo udhëtimin|Copia la corsa
+Ride copied|Udhëtimi u kopjua|Corsa copiata
+Needs transport|Ka nevojë për transport|Ha bisogno di trasporto
+Where the driver should stop|Ku duhet të ndalojë shoferi|Dove deve fermarsi l'autista
+today|sot|oggi
+My transport|Transporti im|Il mio trasporto
+Pickup {0}|Marrja {0}|Ritiro {0}
+I need transport to work|Kam nevojë për transport për në punë|Ho bisogno del trasporto per il lavoro
+Street, village or a place everyone knows|Rruga, fshati ose një vend që e dinë të gjithë|Via, paese o un posto che tutti conoscono
+Map position is saved. Tap to take it again|Pozicioni në hartë u ruajt. Shtyp për ta marrë përsëri|Posizione sulla mappa salvata. Tocca per prenderla di nuovo
+Add my map position, when I am at that place|Shto pozicionin tim në hartë, kur jam në atë vend|Aggiungi la mia posizione, quando sono in quel posto
+Save my transport|Ruaj transportin tim|Salva il mio trasporto
+This phone cannot give its position.|Ky telefon nuk e jep dot pozicionin.|Questo telefono non può dare la posizione.
+Position taken. Now tap Save my transport|Pozicioni u mor. Tani shtyp Ruaj transportin tim|Posizione presa. Ora tocca Salva il mio trasporto
+The position could not be read. Allow it in the phone settings.|Pozicioni nuk u lexua. Lejojeni te cilësimet e telefonit.|Posizione non letta. Consentila nelle impostazioni del telefono.
+Your transport is saved|Transporti juaj u ruajt|Il tuo trasporto è salvato
+Write where the driver should stop.|Shkruani ku duhet të ndalojë shoferi.|Scrivi dove deve fermarsi l'autista.
+The map position could not be read. Try again.|Pozicioni në hartë nuk u lexua. Provoni përsëri.|Posizione sulla mappa non letta. Riprova.
+Check the time.|Kontrolloni orën.|Controlla l'ora.
+Choose to work or back home.|Zgjidhni për në punë ose për në shtëpi.|Scegli al lavoro o a casa.
+Enter the vehicle.|Shkruani mjetin.|Inserisci il veicolo.
+Check the number of seats.|Kontrolloni numrin e vendeve.|Controlla il numero di posti.
+Check the passengers.|Kontrolloni pasagjerët.|Controlla i passeggeri.
+There are more passengers than seats.|Ka më shumë pasagjerë se vende.|Ci sono più passeggeri che posti.
+Choose a driver from the transport team.|Zgjidhni një shofer nga ekipi i transportit.|Scegli un autista della squadra trasporti.
+{0} is already on another ride that day.|{0} është tashmë në një udhëtim tjetër atë ditë.|{0} è già su un'altra corsa quel giorno.
+This is not your ride.|Ky nuk është udhëtimi juaj.|Questa non è la tua corsa.
+This ride was just changed. Close this and look again.|Ky udhëtim sapo ndryshoi. Mbylleni dhe shikoni përsëri.|Questa corsa è appena cambiata. Chiudi e guarda di nuovo.
+Mark every passenger first: on board or not here.|Shënoni më parë çdo pasagjer: në mjet ose nuk është këtu.|Prima segna ogni passeggero: a bordo o non c'è.
 Check the deposit.|Kontrolloni kaparin.|Controlla l'acconto.
 `;
 const LANGS = { en: ['English', 'en-GB'], sq: ['Shqip', 'it-IT'], it: ['Italiano', 'it-IT'] };

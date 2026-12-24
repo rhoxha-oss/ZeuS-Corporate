@@ -28,10 +28,10 @@ db.cars = [['Volkswagen', 'Golf', 2019, 92000, 'Diesel', 'Hatchback', 'Blue', 14
   .forEach(([id, customer, price, paid, papers]) => { db.cars[id - 1].sale = { id, customer, phone: '+1 555 012' + id, price_cents: price * 100, paid_cents: paid * 100, papers, seller: 'Blerta (sample)' }; });
 [[-3, 2000, 'card'], [-2, 14200, 'bank'], [-1, 16700, 'bank']].forEach(([d, n, m]) => db.pays.push({ day: new Date(t + d * DAY).toDateString(), by: 'Blerta (sample)', cash: 0, card: 0, bank: 0, [m]: n * 100, unit: 'showroom' }));
 db.drives = [{ id: 1, car_id: 3, at: at(.08), name: 'Sofia Costa', phone: '+1 555 0131' }, { id: 2, car_id: 1, at: at(1.1), name: 'John Miller', phone: '+1 555 0132' }];
-const U = [['parking', 'Parking', true], ['offices', 'Rental offices', true], ['energy', 'Solar and EV charging', true], ['wash', 'Car wash', true], ['shop', 'Tobacco shop', true], ['showroom', 'Car showroom', true], ['maintenance', 'Maintenance', true]];
+const U = [['parking', 'Parking', true], ['offices', 'Rental offices', true], ['energy', 'Solar and EV charging', true], ['wash', 'Car wash', true], ['shop', 'Tobacco shop', true], ['showroom', 'Car showroom', true], ['maintenance', 'Maintenance', true], ['transport', 'Staff transport', true]];
 const ROLES = /*ROLES*/[];
 const role = k => ROLES.find(r => r.key === k);
-[['Sample manager', 'location_manager'], ['Genti (sample)', 'parking_manager'], ['Arta (sample)', 'parking_cashier'], ['Ilir (sample)', 'gate_attendant'], ['Dea (sample)', 'sales_manager'], ['Blerta (sample)', 'salesperson'], ['Andi (sample)', 'paperwork_officer'], ['Vera (sample)', 'property_manager'], ['Mira (sample)', 'wash_supervisor'], ['Lori (sample)', 'shop_manager'], ['Dona (sample)', 'shop_seller'], ['Rea (sample)', 'energy_manager'], ['Eva (sample)', 'charger_support'], ['Taulant (sample)', 'charger_technician'], ['Lira (sample)', 'wash_cashier'], ['Besnik (sample)', 'washer'], ['Sokol (sample)', 'electrician'], ['Agron (sample)', 'maintenance_manager'], ['Bujar (sample)', 'mechanic'], ['Zana (sample)', 'cleaner']]
+[['Sample manager', 'location_manager'], ['Genti (sample)', 'parking_manager'], ['Arta (sample)', 'parking_cashier'], ['Ilir (sample)', 'gate_attendant'], ['Dea (sample)', 'sales_manager'], ['Blerta (sample)', 'salesperson'], ['Andi (sample)', 'paperwork_officer'], ['Vera (sample)', 'property_manager'], ['Mira (sample)', 'wash_supervisor'], ['Lori (sample)', 'shop_manager'], ['Dona (sample)', 'shop_seller'], ['Rea (sample)', 'energy_manager'], ['Eva (sample)', 'charger_support'], ['Taulant (sample)', 'charger_technician'], ['Lira (sample)', 'wash_cashier'], ['Besnik (sample)', 'washer'], ['Sokol (sample)', 'electrician'], ['Agron (sample)', 'maintenance_manager'], ['Bujar (sample)', 'mechanic'], ['Zana (sample)', 'cleaner'], ['Fatos (sample)', 'transport_manager'], ['Kujtim (sample)', 'staff_driver'], ['Luan (sample)', 'staff_driver']]
   .forEach(([name, r], i) => db.staff.push({ id: i + 1, name, phone: '+1 555 010' + i, role_key: r, active: true }));
 let who = null;
 const fail = m => { throw new Error(m); };
@@ -42,7 +42,7 @@ const seen = r => r.rank > role(who).rank && (!myKind() || r.unit_kind === myKin
 const full = s => ({ ...s, role: role(s.role_key).name, rank: role(s.role_key).rank, unit: U.find(u => u[0] === role(s.role_key).unit_kind)?.[1] || null });
 const parked = () => db.stays.filter(s => s.status === 'parked');
 const free = () => { for (let i = 1; i <= db.capacity; i++) if (!parked().some(s => s.space === i)) return i; fail('The car park is full.'); };
-const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_supervisor: 'Edon (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_shift: 'Gent (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)', energy_manager: 'Rea (sample)', energy_shift: 'Ina (sample)', charger_support: 'Eva (sample)', charger_technician: 'Taulant (sample)', shop_manager: 'Lori (sample)', shop_shift: 'Niko (sample)', shop_seller: 'Dona (sample)', maintenance_manager: 'Agron (sample)', mechanic: 'Bujar (sample)' };
+const ME = { ceo: 'Owner (sample)', parking_manager: 'Genti (sample)', parking_supervisor: 'Edon (sample)', parking_cashier: 'Arta (sample)', gate_attendant: 'Ilir (sample)', sales_manager: 'Dea (sample)', salesperson: 'Blerta (sample)', paperwork_officer: 'Andi (sample)', property_manager: 'Vera (sample)', wash_supervisor: 'Mira (sample)', wash_shift: 'Gent (sample)', wash_cashier: 'Lira (sample)', washer: 'Besnik (sample)', energy_manager: 'Rea (sample)', energy_shift: 'Ina (sample)', charger_support: 'Eva (sample)', charger_technician: 'Taulant (sample)', shop_manager: 'Lori (sample)', shop_shift: 'Niko (sample)', shop_seller: 'Dona (sample)', maintenance_manager: 'Agron (sample)', mechanic: 'Bujar (sample)', transport_manager: 'Fatos (sample)', staff_driver: 'Kujtim (sample)' };
 async function api(method, url, b = {}) {
   const [p, qs] = url.split('?'), q = new URLSearchParams(qs), m = p.match(/^\/(stays|staff)\/(\d+)(?:\/(\w+))?$/), now = new Date();
   if (p === '/me') { if (!who) fail('Please log in.'); const r = role(who); return { name: ME[who], role: r.name, rank: r.rank, perms: r.perms }; }
@@ -76,12 +76,13 @@ async function api(method, url, b = {}) {
     s.status = 'left'; s.left_at = now.toISOString(); s.payments = [{ cents: c, method: b.method, note: '', at: s.left_at, by: ME[who] }]; db.pays.push({ day: now.toDateString(), by: ME[who], cash: b.method === 'cash' ? c : 0, card: b.method === 'card' ? c : 0, bank: 0, unit: 'parking' }); return {}; }
   if (p === '/money') { has('money.view'); const add = l => l.reduce((a, x) => ({ cash: a.cash + x.cash, card: a.card + x.card, bank: a.bank + x.bank }), { cash: 0, card: 0, bank: 0 }), mine = db.pays.filter(x => !myKind() || x.unit === myKind());
     const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { day: [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'), ...add(mine.filter(x => x.day === d.toDateString())) }; });
-    const t = mine.filter(x => today(x.day)); return { currency: 'EUR', week, units: U.filter(u => u[2] && u[0] !== 'maintenance' && (!myKind() || u[0] === myKind())).map(([k, name]) => ({ name, ...add(mine.filter(x => x.unit === k)) })), people: [...new Set(t.map(x => x.by))].map(name => ({ name, ...add(t.filter(x => x.by === name)) })) }; }
+    const t = mine.filter(x => today(x.day)); return { currency: 'EUR', week, units: U.filter(u => u[2] && !['maintenance', 'transport'].includes(u[0]) && (!myKind() || u[0] === myKind())).map(([k, name]) => ({ name, ...add(mine.filter(x => x.unit === k)) })), people: [...new Set(t.map(x => x.by))].map(name => ({ name, ...add(t.filter(x => x.by === name)) })) }; }
   const sr = p.match(/^\/(showroom|cars|sales|drives)(?:\/(\d+))?(?:\/(\w+))?(?:\/(\d+))?$/);
   if (/^\/(wash|washes|offices|invoices|tenants|leases)(\/|$)/.test(p)) return rentals(method, p, q, b);
   if (/^\/(energy|chargers|charges)(\/|$)/.test(p)) return energy(method, p, b);
   if (/^\/shop(\/|$)/.test(p)) return shop(method, p, b);
   if (/^\/(maintenance|jobs)(\/|$)/.test(p)) return maint(method, p, b);
+  if (/^\/(transport|rides)(\/|$)/.test(p)) return transport(method, p, b, q);
   if (sr) return showroom(method, sr, b);
   has('staff.manage');
   if (p === '/roles') return ROLES.filter(seen);
@@ -250,6 +251,43 @@ function maint(method, p, b) {
   if (act === 'cancel') { if (!b.note.trim()) fail('Write the reason.'); Object.assign(j, { status: 'cancelled', done_at: now, done_note: b.note }); return {}; }
   if (act === 'cost') { j.cost_cents = b.cost_cents; return {}; }
   Object.assign(j, { status: 'open', done_at: null, started_at: null }); return {};
+}
+[['Arta (sample)', 'Market square'], ['Ilir (sample)', 'School street 4'], ['Besnik (sample)', 'Bus station'], ['Dona (sample)', 'Hill road, near the bakery'], ['Lira (sample)', 'North roundabout'], ['Eva (sample)', 'Old mill']].forEach(([n, pickup]) => Object.assign(db.staff.find(s => s.name === n), { needs_ride: true, pickup }));
+let rid = 0;
+const clock = (h, m) => { const x = new Date(); x.setHours(h, m, 0, 0); return x.toISOString(); };
+const seat = (n, time = '', status = 'booked') => { const s = db.staff.find(x => x.name === n); return { id: s.id, name: s.name, phone: s.phone, pickup: s.pickup || '', lat: null, lng: null, time, status }; };
+const clockOf = t => new Date(t).toTimeString().slice(0, 5);
+const ride = (direction, starts_at, vehicle, driver, people, status = 'planned') => ({ id: ++rid, direction, starts_at, at: clockOf(starts_at), vehicle, seats: 8, status, driver_id: driver ? sid(driver) : null, driver, people });
+db.rides = [ride('to_work', clock(5, 30), 'Van 1', 'Kujtim (sample)', [seat('Arta (sample)', '05:40', 'in'), seat('Ilir (sample)', '05:50', 'in'), seat('Besnik (sample)', '06:05', 'absent')], 'done'),
+  ride('to_work', clock(13, 15), 'Van 2', 'Luan (sample)', [seat('Dona (sample)', '13:25'), seat('Lira (sample)', '13:40')]),
+  ride('to_home', clock(14, 15), 'Van 1', 'Kujtim (sample)', [seat('Arta (sample)'), seat('Ilir (sample)'), seat('Besnik (sample)')]),
+  ride('to_home', clock(22, 15), 'Van 2', null, [seat('Dona (sample)'), seat('Lira (sample)')])];
+function transport(method, p, b, q) {
+  const boss = role(who).perms.includes('transport.manage'), me = sid(ME[who]), self = db.staff.find(s => s.id === me), copy = x => JSON.parse(JSON.stringify(x)), two = n => String(n).padStart(2, '0');
+  const dk = t => { const x = new Date(t); return [x.getFullYear(), two(x.getMonth() + 1), two(x.getDate())].join('-'); };
+  const place = (s, x) => { if (x.needs_ride && x.pickup.trim().length < 3) fail('Write where the driver should stop.'); if (s) Object.assign(s, { needs_ride: x.needs_ride, pickup: x.pickup.trim() }); return {}; };
+  if (p === '/transport/mine') return method === 'PUT' ? place(self, b) : copy({ needs_ride: !!self?.needs_ride, pickup: self?.pickup || '', pin: false,
+    rides: db.rides.filter(r => ['planned', 'driving'].includes(r.status) && r.people.some(x => x.id === me)).map(r => ({ direction: r.direction, starts_at: r.starts_at, at: r.at, vehicle: r.vehicle, pickup_time: r.people.find(x => x.id === me).time, driver: r.driver, driver_phone: db.staff.find(s => s.id === r.driver_id)?.phone })) });
+  const pm = p.match(/^\/transport\/people\/(\d+)$/);
+  if (pm) { has('transport.manage'); return place(db.staff.find(s => s.id == pm[1]), b); }
+  if (p === '/transport') { has('transport.view'); const on = q.get('day') || dk(Date.now());
+    return copy({ day: on, today: dk(Date.now()), me, rides: db.rides.filter(r => dk(r.starts_at) === on && (boss || r.driver_id === me)).sort((a, z) => (a.starts_at < z.starts_at ? -1 : 1)),
+      ...(boss ? { people: db.staff.filter(s => s.active).map(s => ({ id: s.id, name: s.name, needs_ride: !!s.needs_ride, pickup: s.pickup || '', unit: full(s).unit })).sort((a, z) => a.name.localeCompare(z.name)),
+        drivers: db.staff.filter(s => s.active && role(s.role_key).unit_kind === 'transport').map(s => ({ id: s.id, name: s.name })), vehicles: [...new Set(db.rides.map(r => r.vehicle))].map(vehicle => ({ vehicle, seats: 8 })) } : {}) }); }
+  const [, id, act] = p.match(/^\/rides(?:\/(\d+))?(?:\/(\w+))?$/), r = db.rides.find(x => x.id == id);
+  const put = (x, old) => { has('transport.manage'); if (!x.vehicle.trim()) fail('Enter the vehicle.'); if (x.passengers.length > x.seats) fail('There are more passengers than seats.');
+    const hit = c => x.passengers.some(y => y.id === c.id), clash = db.rides.find(o => o !== old && o.status !== 'cancelled' && o.direction === x.direction && dk(o.starts_at) === x.day && o.people.some(hit));
+    if (clash) fail(`${clash.people.find(hit).name} is already on another ride that day.`);
+    const w = db.staff.find(s => s.id === x.driver), people = x.passengers.map((c, i) => ({ ...seat(db.staff.find(s => s.id === c.id).name, c.time || ''), i })).sort((a, z) => (a.time || '99').localeCompare(z.time || '99') || a.i - z.i);
+    const next = { direction: x.direction, starts_at: new Date(`${x.day}T${x.time}`).toISOString(), at: x.time, vehicle: x.vehicle.trim(), seats: x.seats, driver_id: w?.id ?? null, driver: w?.name ?? null, people };
+    if (old) Object.assign(old, next); else db.rides.push({ id: ++rid, status: 'planned', ...next }); return {}; };
+  if (!id || method === 'PUT') return put(b, r);
+  if (act === 'copy') { const t = new Date(r.starts_at); return put({ day: b.day, time: `${two(t.getHours())}:${two(t.getMinutes())}`, direction: r.direction, vehicle: r.vehicle, seats: r.seats, driver: r.driver_id, passengers: r.people.map(x => ({ id: x.id, time: x.time })) }); }
+  if (act === 'cancel') { has('transport.manage'); r.status = 'cancelled'; return {}; }
+  has('transport.drive');
+  if (act === 'start') { r.status = 'driving'; if (!r.driver_id) Object.assign(r, { driver_id: me, driver: ME[who] }); return {}; }
+  if (act === 'seat') { r.people.find(x => x.id === b.staff).status = b.status; return {}; }
+  if (r.people.some(x => x.status === 'booked')) fail('Mark every passenger first: on board or not here.'); r.status = 'done'; return {};
 }
 function login(root, start) {
   root.innerHTML = `<div class="login"><div class="wrap"><div class="head"><div class="p">P</div><h1>Park &amp; Go<br>staff app</h1></div>

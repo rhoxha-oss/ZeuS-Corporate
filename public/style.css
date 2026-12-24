@@ -91,3 +91,8 @@ details{margin-top:16px}summary{min-height:48px;display:flex;align-items:center;
 #basket .wrap{position:fixed;left:0;right:0;bottom:calc(72px + env(safe-area-inset-bottom,0px))}#pay{width:100%;font-size:18px;min-height:56px;background:#0050b5}
 .row .qty{flex:none;display:flex;align-items:center;gap:12px}.qty button{width:48px;padding:0;font-size:22px}
 .dline{border-bottom:1px solid var(--line);margin-bottom:14px}.dline .tier{margin-top:10px}#dform>button{justify-self:start}
+.daynav{display:flex;align-items:center;gap:10px}.daynav h1{flex:1;text-align:center}.daynav button{flex:none;width:48px;padding:0 0 4px;font-size:30px;line-height:1;background:none;border:2px solid var(--on);color:var(--on)}
+.btn{display:grid;place-items:center;min-height:48px;padding:0 16px;border-radius:6px;background:var(--soft);color:inherit;text-decoration:none;font-weight:600}
+.ract{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}.ract>*{flex:1 0 auto}.ract [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pick{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}.pick .tick{flex:1}.pick b{display:block;font-weight:600}.pick small{display:block;color:var(--dim);font-size:14px}.pick input[type=time]{flex:none;width:118px}
+#tmine{margin-top:14px}

@@ -42,7 +42,7 @@ test('login: closed without it, wrong password refused', async () => {
   assert.equal((await ceo('GET', '/api/units')).status, 401);
   assert.equal((await ceo('POST', '/api/login', { phone: '+10000000001', password: 'nope' })).status, 401);
   assert.equal((await ceo('POST', '/api/login', { phone: '+1 000 000 0001', password: PW })).status, 200);
-  assert.equal((await ceo('GET', '/api/units')).body.length, 7);
+  assert.equal((await ceo('GET', '/api/units')).body.length, 8);
 });
 test('staff: each level adds only people below it, in its own business', async () => {
   await join(ceo, mgr, 'Manager', '+10000000002', 'parking_manager');

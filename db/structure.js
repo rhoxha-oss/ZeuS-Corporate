@@ -10,6 +10,7 @@ const units = [
   ['shop', 'Tobacco shop', true, null],
   ['showroom', 'Car showroom', true, null],
   ['maintenance', 'Maintenance', true, null],
+  ['transport', 'Staff transport', true, null],
 ];
 
 const P = { view: 'parking.view', gate: 'parking.gate', pay: 'parking.pay', refund: 'parking.refund', setup: 'parking.setup', money: 'money.view', staff: 'staff.manage' };
@@ -19,9 +20,10 @@ const W = { view: 'wash.view', work: 'wash.work', pay: 'wash.pay', manage: 'wash
 const E = { view: 'energy.view', serve: 'energy.serve', fix: 'energy.fix', manage: 'energy.manage' };
 const S = { view: 'shop.view', sell: 'shop.sell', cost: 'shop.cost', counts: 'shop.counts', manage: 'shop.manage' };
 const M = { view: 'maintenance.view', work: 'maintenance.work', manage: 'maintenance.manage' };
+const T = { view: 'transport.view', drive: 'transport.drive', manage: 'transport.manage' };
 const parkingAll = Object.values(P);
 const showroomAll = [...Object.values(C), P.money, P.staff];
-const all = [...new Set([...parkingAll, ...showroomAll, ...Object.values(O), ...Object.values(W), ...Object.values(E), ...Object.values(S), ...Object.values(M)])];
+const all = [...new Set([...parkingAll, ...showroomAll, ...Object.values(O), ...Object.values(W), ...Object.values(E), ...Object.values(S), ...Object.values(M), ...Object.values(T)])];
 // [key, name, rank, unit kind, reports to, permissions]
 const roles = [
   ['ceo', 'CEO', 0, null, null, all],
@@ -50,6 +52,8 @@ const roles = [
   ['salesperson', 'Salesperson', 50, 'showroom', 'sales_manager', [C.view, C.sell]],
   ['paperwork_officer', 'Paperwork officer', 50, 'showroom', 'sales_manager', [C.view, C.papers]],
   ['maintenance_manager', 'Maintenance manager', 30, 'maintenance', 'location_manager', [...Object.values(M), P.staff]],
+  ['transport_manager', 'Transport coordinator', 30, 'transport', 'location_manager', [...Object.values(T), P.staff]],
+  ['staff_driver', 'Staff driver', 50, 'transport', 'transport_manager', [T.view, T.drive]],
   ['mechanic', 'Mechanic', 50, 'maintenance', 'maintenance_manager', [M.view, M.work]],
   ['electrician', 'Electrician', 50, 'maintenance', 'maintenance_manager', [M.view, M.work]],
   ['cleaner', 'Cleaner', 50, 'maintenance', 'maintenance_manager', [M.view, M.work]],

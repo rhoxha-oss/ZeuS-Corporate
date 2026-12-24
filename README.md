@@ -1,6 +1,6 @@
 # ZeuS-Corporate
 
-One phone-friendly app and one PostgreSQL database for all businesses. Working now at the airport location: staff, roles, login, parking, the car showroom, rental offices with invoices, the car wash, solar and EV charging, the tobacco shop, and maintenance jobs that any staff member can report.
+One phone-friendly app and one PostgreSQL database for all businesses. Working now at the airport location: staff, roles, login, parking, the car showroom, rental offices with invoices, the car wash, solar and EV charging, the tobacco shop, maintenance jobs that any staff member can report, and staff transport between home and work.
 
 ## Run it
 
@@ -36,7 +36,7 @@ TEST_DATABASE_URL=postgres://localhost/business_app_test npm test
 ## Where things are
 
 - `db/schema.sql`: tables. `db/structure.js`: businesses, staff roles, starting prices
-- `app.js`: server, permission checks, parking, money and staff. `showroom.js`, `offices.js`, `wash.js`, `energy.js`, `shop.js`, `maintenance.js`: one file per business
+- `app.js`: server, permission checks, parking, money and staff. `showroom.js`, `offices.js`, `wash.js`, `energy.js`, `shop.js`, `maintenance.js`, `transport.js`: one file per business
 - `invoicing.js`: makes rent invoices on the 1st (due on the 5th) and each company's wash invoice when the month is over. `server.js` runs it every hour
 - `public/i18n.js`: Albanian and Italian. Each person picks a language on the login page or under More. Every new text needs a line here; the tests check it.
 - `public/`: phone screens. `public/rules.js`: price rules used by both sides

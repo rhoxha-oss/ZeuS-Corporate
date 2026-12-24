@@ -392,6 +392,35 @@ create table if not exists jobs (
 create index if not exists jobs_by_status on jobs (unit_id, status);
 create unique index if not exists job_reported_once on jobs (reported_by, lower(title)) where status in ('open','doing');
 
+-- ---------- staff transport ----------
+-- Where each person is picked up. Personal: only they, the coordinator and their own driver see it.
+alter table staff add column if not exists needs_ride boolean not null default false;
+alter table staff add column if not exists pickup text not null default '';
+alter table staff add column if not exists pickup_lat double precision;
+alter table staff add column if not exists pickup_lng double precision;
+create table if not exists rides (
+  id serial primary key,
+  unit_id int not null references units,     -- the transport team
+  direction text not null check (direction in ('to_work','to_home')),
+  starts_at timestamptz not null,            -- when the driver sets off
+  vehicle text not null,
+  seats int not null check (seats between 1 and 80),
+  driver_id int references staff,
+  status text not null default 'planned' check (status in ('planned','driving','done','cancelled')),
+  created_by int not null references staff,
+  created_at timestamptz not null default now()
+);
+create index if not exists rides_by_time on rides (unit_id, starts_at);
+create table if not exists ride_seats (
+  ride_id int not null references rides,
+  staff_id int not null references staff,
+  position int not null,                     -- pickup order
+  pickup_time text not null default '',
+  status text not null default 'booked' check (status in ('booked','in','absent')),
+  primary key (ride_id, staff_id)
+);
+create index if not exists seats_by_staff on ride_seats (staff_id);
+
 -- ---------- parking refunds ----------
 -- A stay is charged once, but can have refunds: negative payments, with the reason in note.
 alter table payments add column if not exists note text not null default '';
